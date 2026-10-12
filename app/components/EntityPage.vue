@@ -15,7 +15,7 @@ const props = defineProps<{
 interface Facet { value: string | null, count: number }
 const city = ref<string | null>(null)
 const query = computed(() => ({ ...props.filter, sehir: city.value ?? undefined, tukenen: '1' }))
-const { data } = await useFetch<{ total: number, items: CardEvent[], facets: { cities: Facet[] } }>('/api/events', { query })
+const { data, status } = useLazyFetch<{ total: number, items: CardEvent[], facets: { cities: Facet[] } }>('/api/events', { query })
 
 const months = computed(() => {
   const groups: { month: string, events: CardEvent[] }[] = []
@@ -53,6 +53,8 @@ const monthTitle = (ym: string) => new Intl.DateTimeFormat('tr-TR', { month: 'lo
         <h2>{{ monthTitle(g.month) }}</h2>
         <div class="grid"><EventCard v-for="e in g.events" :key="e.id" :event="e" show-day :hide-city="hideCity" /></div>
       </section>
+
+      <SkeletonGrid v-if="!data && status === 'pending'" heading />
 
       <p v-if="data && !data.items.length" class="none">Şu an yaklaşan bir etkinlik görünmüyor. Alarm kurarsan yenisi eklenince haber veririz.</p>
     </div>

@@ -43,6 +43,7 @@ useHead({ title: 'Kaydedilenler – tekgişe' })
       </ul>
     </section>
 
+    <SkeletonGrid v-if="!ready" :count="5" />
     <div v-if="events.length" class="grid"><EventCard v-for="e in events" :key="e.id" :event="e" show-day /></div>
     <div v-else-if="ready" class="nothing">
       <p>Henüz bir şey kaydetmedin. Bir afişin köşesindeki kalbe dokununca burada birikir; fiyatı düşerse ya da tükenirse de burada görürsün.</p>

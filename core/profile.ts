@@ -37,6 +37,7 @@ export function linkDevice(currentId: string, code: string): string | null {
       if (dup) d.prepare('delete from alerts where id = ?').run(a.id)
       else d.prepare('update alerts set device = ? where id = ?').run(target.id, a.id)
     }
+    d.prepare('update push_subs set profile = ? where profile = ?').run(target.id, currentId)
     d.prepare('delete from profiles where id = ?').run(currentId)
   })
   return target.id

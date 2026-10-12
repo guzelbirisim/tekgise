@@ -17,9 +17,21 @@ function weekend() {
   return { from: weekday >= 5 ? today : addDays(today, 5 - weekday), to: addDays(today, 7 - weekday) }
 }
 
-/** Shelves for the front page, narrowed to the chosen cities. */
+const homeCache = new Map<string, { at: number, value: unknown }>()
+
+/** Shelves for the front page, narrowed to the chosen cities. Kept for five minutes: they only change with a build. */
 export function getHome(cities: string[]) {
-  const base: SearchParams = { cities, size: 14 }
+  const key = [...cities].sort().join(',')
+  const hit = homeCache.get(key)
+  if (hit && Date.now() - hit.at < 5 * 60e3) return hit.value as ReturnType<typeof computeHome>
+  const value = computeHome(cities)
+  if (homeCache.size > 200) homeCache.clear()
+  homeCache.set(key, { at: Date.now(), value })
+  return value
+}
+
+function computeHome(cities: string[]) {
+  const base: SearchParams = { cities, size: 14, facets: false }
   const pick = (extra: SearchParams) => searchEvents({ ...base, ...extra }).items
   return {
     weekend: { range: weekend(), items: pick({ ...weekend(), sort: 'popular' }) },

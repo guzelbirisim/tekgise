@@ -33,6 +33,8 @@ export interface SearchParams {
   saving?: boolean
   page?: number
   size?: number
+  /** Skip the filter counts when only the events are wanted. */
+  facets?: boolean
 }
 
 interface Clause { key: string, sql: string, args: (string | number)[] }
@@ -137,33 +139,50 @@ export function searchEvents(p: SearchParams): ReturnType<typeof runSearch> & { 
 
 function runSearch(p: SearchParams) {
   const d = db()
-  const from = `${p.from && p.from > nowLocal().slice(0, 10) ? p.from : nowLocal().slice(0, 10)}T00:00`
-  const to = `${p.to ?? '9999-12-31'}T23:59`
+  const today = nowLocal().slice(0, 10)
+  const from = `${p.from && p.from > today ? p.from : today}T00:00`
   const all = clauses(p)
-  const sessions = `(select event_id, min(starts_at) as next_start, count(distinct starts_at) as in_range from listings where event_id is not null and starts_at >= ? and starts_at <= ? group by event_id) s`
+
+  // Two shapes of the same search. With an end date, events are matched through their sessions in that window.
+  // Without one (most searches), every event with a session still to come qualifies, and the events table alone
+  // answers it: no scan of the listings, which is what made the open-ended searches slow.
+  const bounded = !!p.to || from.slice(0, 10) > today
+  const source = bounded
+    ? `events e join (select event_id, min(starts_at) as next_start, count(distinct starts_at) as in_range from listings where event_id is not null and starts_at >= ? and starts_at <= ? group by event_id) s on s.event_id = e.id`
+    : 'events e'
+  const baseArgs: (string | number)[] = bounded ? [from, `${p.to ?? '9999-12-31'}T23:59`] : []
+  const always = bounded ? [] : [{ key: 'upcoming', sql: 'e.last_start >= ?', args: [from] }]
+  const next = bounded ? 's.next_start' : 'e.first_start'
+
   const where = (skip: string[] = []) => {
-    const used = all.filter(c => !skip.includes(c.key))
-    return { sql: used.length ? `where ${used.map(c => c.sql).join(' and ')}` : '', args: [from, to, ...used.flatMap(c => c.args)] }
+    const used = [...always, ...all.filter(c => !skip.includes(c.key))]
+    return { sql: used.length ? `where ${used.map(c => c.sql).join(' and ')}` : '', args: [...baseArgs, ...used.flatMap(c => c.args)] }
   }
   const facet = (column: string, skip: string[]) => {
     const w = where(skip)
-    return d.prepare(`select ${column} as value, count(*) as count from events e join ${sessions} on s.event_id = e.id ${w.sql} group by 1 order by 2 desc`).all(...w.args) as { value: string | null, count: number }[]
+    return d.prepare(`select ${column} as value, count(*) as count from ${source} ${w.sql} group by 1 order by 2 desc`).all(...w.args) as { value: string | null, count: number }[]
   }
 
   const w = where()
-  const total = (d.prepare(`select count(*) as n from events e join ${sessions} on s.event_id = e.id ${w.sql}`).get(...w.args) as { n: number }).n
-  const order = p.sort === 'price' ? 'e.price_min is null, e.price_min, s.next_start'
-    : p.sort === 'new' ? 'e.first_seen desc, s.next_start'
-    : p.sort === 'popular' ? 'length(e.sellers) desc, e.image is null, s.next_start'
-    : p.sort === 'saving' ? 'e.saving desc, s.next_start'
-    : 's.next_start, e.title'
+  const total = (d.prepare(`select count(*) as n from ${source} ${w.sql}`).get(...w.args) as { n: number }).n
+  const order = p.sort === 'price' ? `e.price_min is null, e.price_min, ${next}`
+    : p.sort === 'new' ? `e.first_seen desc, ${next}`
+    : p.sort === 'popular' ? `length(e.sellers) desc, e.image is null, ${next}`
+    : p.sort === 'saving' ? `e.saving desc, ${next}`
+    : `${next}, e.title`
   const size = Math.min(p.size ?? 60, 120)
+  // An event whose first session has already passed since the last build shows its next one instead.
+  const nextStart = bounded ? 's.next_start' : `case when e.first_start >= ? then e.first_start else coalesce((select min(l.starts_at) from listings l where l.event_id = e.id and l.starts_at >= ?), e.first_start) end`
   const items = d.prepare(`select e.id, e.title, e.cat, e.sub, e.city, e.side, e.venue, e.image, e.sessions, e.price_min as priceMin, e.sellers, e.sold_out as soldOut, e.first_seen as firstSeen, e.saving, e.ongoing, e.district,
-      s.next_start as nextStart, s.in_range as inRange
-    from events e join ${sessions} on s.event_id = e.id ${w.sql} order by ${order} limit ? offset ?`).all(...w.args, size, ((p.page ?? 1) - 1) * size)
+      ${nextStart} as nextStart, ${bounded ? 's.in_range' : 'e.sessions'} as inRange
+    from ${source} ${w.sql} order by ${order} limit ? offset ?`).all(...(bounded ? [] : [from, from]), ...w.args, size, ((p.page ?? 1) - 1) * size)
+
+  const none = { cities: [], cats: [], subs: [], sellers: [], sides: [], districts: [] } as Record<string, { value: string | null, count: number }[]>
+  if (p.facets === false) return { total, pages: Math.ceil(total / size), items, facets: none }
 
   const sellerCounts: Record<string, number> = {}
   for (const row of facet('e.sellers', ['sellers'])) for (const s of (row.value ?? '').split(',')) if (s) sellerCounts[s] = (sellerCounts[s] ?? 0) + row.count
+  const istanbulOnly = p.cities?.length === 1 && p.cities[0] === 'İstanbul'
 
   return {
     total,
@@ -173,11 +192,11 @@ function runSearch(p: SearchParams) {
       cities: facet('e.city', ['cities']).filter(f => f.value),
       cats: facet('e.cat', ['cats', 'subs']),
       subs: p.cats?.length ? facet(`e.cat || '/' || e.sub`, ['subs']).filter(f => f.value) : [],
+      sellers: Object.entries(sellerCounts).map(([value, count]) => ({ value, count })).sort((x, y) => y.count - x.count),
       // Side and district only mean something once the search is İstanbul alone.
-      sides: p.cities?.length === 1 && p.cities[0] === 'İstanbul' ? facet('e.side', ['side', 'districts']).filter(f => f.value) : [],
-      districts: p.cities?.length === 1 && p.cities[0] === 'İstanbul' ? facet('e.district', ['districts']).filter(f => f.value) : [],
-      sellers: Object.entries(sellerCounts).map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count),
-    },
+      sides: istanbulOnly ? facet('e.side', ['side', 'districts']).filter(f => f.value) : [],
+      districts: istanbulOnly ? facet('e.district', ['districts']).filter(f => f.value) : [],
+    } as Record<string, { value: string | null, count: number }[]>,
   }
 }
 
@@ -257,8 +276,8 @@ export function listAlerts(device: string) {
   const rows = db().prepare('select id, label, query, link, created_at as createdAt, seen_at as seenAt from alerts where device = ? order by id desc').all(device) as any[]
   return rows.map((a) => {
     const query = JSON.parse(a.query)
-    const all = searchEvents({ ...paramsFromQuery(query), size: 1 })
-    const fresh = searchEvents({ ...paramsFromQuery(query), seenAfter: a.seenAt, sort: 'new', size: 12 })
+    const all = searchEvents({ ...paramsFromQuery(query), size: 1, facets: false })
+    const fresh = searchEvents({ ...paramsFromQuery(query), seenAfter: a.seenAt, sort: 'new', size: 12, facets: false })
     return { id: a.id as number, label: a.label as string, link: a.link as string, query, createdAt: a.createdAt as string, seenAt: a.seenAt as string, total: all.total, fresh: fresh.total, items: fresh.items }
   })
 }

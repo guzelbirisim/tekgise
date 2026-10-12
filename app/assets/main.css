@@ -105,6 +105,13 @@ img { display: block; max-width: 100%; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* Loading stand-ins: quiet blocks with a slow light passing over them. */
+.bone {
+  background: linear-gradient(100deg, var(--gece-2) 30%, var(--gece-3) 50%, var(--gece-2) 70%) 0 0 / 300% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }

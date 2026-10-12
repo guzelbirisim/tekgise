@@ -12,6 +12,9 @@ useHead({ title: 'Alarmlar – tekgişe' })
     <h1>Alarmlar</h1>
     <p class="lead">Bir aramaya, sanatçıya ya da mekana alarm kurduğunda, sonradan eklenen etkinlikler burada birikir.</p>
 
+    <PushToggle />
+    <SkeletonGrid v-if="!alerts.loaded.value" :count="5" heading />
+
     <article v-for="a in alerts.alerts.value" :key="a.id" class="alert" :class="{ fresh: a.fresh }">
       <header>
         <div>

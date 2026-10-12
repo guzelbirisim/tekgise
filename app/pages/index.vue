@@ -13,7 +13,8 @@ const f = useFilters()
 if (!Object.keys(route.query).length && f.myCities.value?.length)
   await navigateTo({ path: '/', query: { sehir: f.myCities.value.join(',') } }, { replace: true })
 
-const { data, status } = await useAsyncData<Result>('events', () => $fetch('/api/events', { query: f.apiQuery.value }), { watch: [f.apiQuery] })
+// Lazy: moving to this page never waits for the data; skeletons stand in until it arrives.
+const { data, status } = useLazyAsyncData<Result>('events', () => $fetch('/api/events', { query: f.apiQuery.value }), { watch: [f.apiQuery] })
 
 // With nothing chosen but cities, the page opens on shelves instead of one long list.
 const browsing = computed(() => {
@@ -21,7 +22,7 @@ const browsing = computed(() => {
   return !s.q && !s.cats.length && !f.range.value && !f.activeCount.value && !s.side && !s.districts.length && s.sort === 'tarih' && !s.map && !s.onlyOngoing
 })
 const homeQuery = computed(() => ({ sehir: f.state.value.cities.join(',') || undefined }))
-const { data: home } = await useFetch<Home>('/api/home', { query: homeQuery })
+const { data: home, status: homeStatus } = useLazyFetch<Home>('/api/home', { query: homeQuery })
 const cityQuery = computed(() => (f.state.value.cities.length ? { sehir: f.state.value.cities.join(',') } : {}))
 
 // Further pages are appended on the client; any filter change starts over.
@@ -218,6 +219,7 @@ useHead({ title: computed(() => (f.state.value.q ? `${f.state.value.q} – tekgi
       </div>
     </div>
 
+    <SkeletonGrid v-if="browsing && !home && homeStatus === 'pending'" :count="5" heading />
     <template v-if="browsing && home">
       <Shelf title="Bu hafta sonu" :note="rangeLabel(home.weekend.range.from, home.weekend.range.to)" :events="home.weekend.items" :to="{ path: '/', query: { ...cityQuery, zaman: 'hafta-sonu' } }" />
       <Shelf title="Aynı bilet, farklı fiyat" note="Satıcılar arasında fiyatı en çok değişenler" :events="home.cheaper" :to="{ path: '/', query: { ...cityQuery, ucuz: '1' } }" />
@@ -240,6 +242,8 @@ useHead({ title: computed(() => (f.state.value.q ? `${f.state.value.q} – tekgi
         </section>
       </template>
       <div v-else class="grid flat"><EventCard v-for="e in items" :key="e.id" :event="e" show-day /></div>
+
+      <SkeletonGrid v-if="!items.length && status === 'pending'" heading />
 
       <div v-if="!items.length && status !== 'pending'" class="nothing">
         <h2>Bu aramaya uyan etkinlik yok.</h2>

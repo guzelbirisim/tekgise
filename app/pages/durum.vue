@@ -1,7 +1,7 @@
 <script setup lang="ts">
 interface Run { at: string, count: number, ok: number, note: string | null }
 interface Source { source: string, label: string, sessions: number, events: number, detailed: number, priced: number, pending: number, failed: number, lastSeen: string, list: Run | null, detail: Run | null }
-const { data } = await useFetch<{ sources: Source[], totals: any, corrections: number, builtAt: string | null, refreshedAt: string | null }>('/api/status')
+const { data } = useLazyFetch<{ sources: Source[], totals: any, corrections: number, builtAt: string | null, refreshedAt: string | null }>('/api/status')
 
 const pct = (a: number, b: number) => (b ? `%${Math.round((a / b) * 100)}` : '–')
 // A seller is in trouble when its last listing failed, or when it has not been seen for two days.

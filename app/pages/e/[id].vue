@@ -4,9 +4,9 @@ interface Change { kind: string, old: string, new: string, at: string }
 
 const route = useRoute()
 const favorites = useFavorites()
-const { data, error } = await useFetch<{ event: any, offers: Offer[], nearby: any[], artists: { slug: string, name: string }[], changes: Change[] }>(`/api/events/${route.params.id}`)
-if (error.value || !data.value) throw createError({ statusCode: 404, statusMessage: 'Bu etkinlik artık listelenmiyor', fatal: true })
+const { data, error, status } = useLazyFetch<{ event: any, offers: Offer[], nearby: any[], artists: { slug: string, name: string }[], changes: Change[] }>(`/api/events/${route.params.id}`)
 
+// Only read inside the part of the page that is shown once the data is there.
 const event = computed(() => data.value!.event)
 const cat = computed(() => categoryOf(event.value.cat))
 const sub = computed(() => (event.value.sub ? cat.value.subs[event.value.sub] : null))
@@ -46,11 +46,26 @@ const checked = computed(() => {
 const longText = ref(false)
 const calendarLink = (startsAt: string) => `/takvim/${event.value.id}.ics?t=${encodeURIComponent(startsAt)}`
 
-useHead({ title: () => `${event.value.title} – tekgişe` })
+useHead({ title: () => (data.value ? `${data.value.event.title} – tekgişe` : 'tekgişe') })
 </script>
 
 <template>
-  <main v-if="data" class="page">
+  <main v-if="!data && status === 'pending'" class="wrap layout waiting" aria-busy="true">
+    <div class="art"><div class="bone poster" /></div>
+    <div class="info">
+      <div class="bone chips" />
+      <div class="bone title" />
+      <div class="bone block" />
+      <div class="bone ticket-bone" />
+      <div class="bone ticket-bone" />
+    </div>
+  </main>
+  <main v-else-if="!data" class="wrap gone-page">
+    <h1>Bu etkinlik artık listelenmiyor.</h1>
+    <p>Tarihi geçmiş ya da satıcı tarafından kaldırılmış olabilir.</p>
+    <NuxtLink to="/" class="chip is-on">Etkinliklere dön</NuxtLink>
+  </main>
+  <main v-else class="page">
     <div v-if="event.image" class="glow" aria-hidden="true"><img :src="event.image" alt="" referrerpolicy="no-referrer"></div>
 
     <div class="wrap layout">
@@ -141,6 +156,14 @@ useHead({ title: () => `${event.value.title} – tekgişe` })
 
 <style scoped>
 .page { position: relative; }
+.waiting .poster { aspect-ratio: 5 / 6; border-radius: 20px; }
+.waiting .chips { width: 220px; height: 34px; border-radius: 999px; }
+.waiting .title { width: min(520px, 90%); height: clamp(52px, 9vw, 96px); margin-top: 18px; border-radius: 14px; }
+.waiting .block { height: 74px; margin-top: 22px; border-radius: var(--radius); }
+.waiting .ticket-bone { height: 118px; margin-top: 14px; border-radius: 14px; }
+.gone-page { display: grid; justify-items: start; gap: 14px; padding-block: clamp(40px, 8vw, 96px); min-height: 60vh; align-content: start; }
+.gone-page h1 { font-size: clamp(1.8rem, 5vw, 3rem); }
+.gone-page p { color: var(--soluk); }
 .glow { position: absolute; inset: 0 0 auto; height: 560px; overflow: hidden; z-index: -1; -webkit-mask: linear-gradient(#000 20%, transparent); mask: linear-gradient(#000 20%, transparent); }
 .glow img { width: 100%; height: 100%; object-fit: cover; filter: blur(70px) saturate(1.5) brightness(0.5); transform: scale(1.3); }
 

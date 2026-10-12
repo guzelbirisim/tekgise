@@ -26,6 +26,7 @@ Data lives in `data/tekgise.db` (SQLite, not in git). Back it up: it holds your 
 - **Those three are refreshed from home.** `node scripts/home-refresh.mjs` on a PC at home opens an SSH session to the server and lends it this connection for one refresh of those sellers, then closes. A scheduled task runs it at logon and every six hours; it does nothing if the last run is under 20 hours old. The server skips those sellers itself (`TEKGISE_SKIP`).
 - **No accounts.** A cookie identifies the browser. `/cihazlar` links a second device with a code.
 - **Corrections need the admin key** (entered once on `/cihazlar`), except under `pnpm dev` on your own machine. `pnpm ingest key` prints it.
+- **Notifications.** "Bildirimleri aç" on `/alarmlar` turns on browser push for that device: new events in your alarms, and price drops or sell-outs on saved events, sent after each refresh. On iPhone the site must first be added to the home screen.
 - **Not tested yet:** Telegram alerts.
 
 ## Deployed

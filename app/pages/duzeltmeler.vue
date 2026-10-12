@@ -7,7 +7,7 @@ interface Corrections {
   categories: { key: string, title: string, cat: string, sub: string | null, createdAt: string }[]
 }
 
-const { data: loose, refresh: reloadLoose } = await useFetch<{ total: number, items: CardEvent[] }>('/api/events', { query: { kategori: 'diger', tukenen: '1' } })
+const { data: loose, refresh: reloadLoose } = useLazyFetch<{ total: number, items: CardEvent[] }>('/api/events', { query: { kategori: 'diger', tukenen: '1' } })
 const { data: done, refresh: reloadDone } = useFetch<Corrections>('/api/corrections', { server: false })
 const busy = ref<string | null>(null)
 const me = useMe()

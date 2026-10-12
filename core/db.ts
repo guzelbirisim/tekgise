@@ -117,6 +117,10 @@ create table if not exists profiles (id text primary key, code text unique not n
 create table if not exists favorites (profile text, gkey text, event_id text, title text, added_at text not null, primary key (profile, gkey));
 
 -- Genres looked up for artists no seller gave a genre to.
+-- Browsers that turned notifications on, each tied to the profile it belongs to.
+create table if not exists push_subs (endpoint text primary key, profile text not null, p256dh text not null, auth text not null, created_at text not null);
+create index if not exists push_subs_profile on push_subs (profile);
+
 create table if not exists artist_genres (slug text primary key, sub text, source text not null, at text not null);
 `
 

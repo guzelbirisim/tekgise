@@ -7,6 +7,7 @@ const updated = computed(() => {
 </script>
 
 <template>
+  <NuxtLoadingIndicator color="var(--isik)" :height="3" :throttle="80" />
   <AppHeader />
   <NuxtPage />
   <footer class="wrap foot">
