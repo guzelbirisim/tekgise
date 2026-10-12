@@ -7,7 +7,11 @@ import { lookUpGenres } from './genres.ts'
 import type { Listing } from './db.ts'
 import { notify } from './notify.ts'
 
-const CONNECTORS = [...MAIN_CONNECTORS, ...EXTRA_CONNECTORS]
+// TEKGISE_ONLY and TEKGISE_SKIP (comma-separated seller ids) limit a run. The server skips the sellers that refuse
+// its address; scripts/home-refresh.mjs runs only those, through a home connection.
+const ids = (v?: string) => (v ?? '').split(',').map(s => s.trim()).filter(Boolean)
+const ONLY = ids(process.env.TEKGISE_ONLY), SKIP = ids(process.env.TEKGISE_SKIP)
+const CONNECTORS = [...MAIN_CONNECTORS, ...EXTRA_CONNECTORS].filter(c => (!ONLY.length || ONLY.includes(c.source)) && !SKIP.includes(c.source))
 
 export const log = (...a: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...a)
 
