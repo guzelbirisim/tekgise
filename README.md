@@ -24,7 +24,7 @@ Data lives in `data/tekgise.db` (SQLite, not in git). Back it up: it holds your 
 
 - **Fetch from a home connection.** Passo, Bubilet and BiletimGO return 403 to data-centre addresses. `node probes/reach.mjs` checks any machine.
 - **No accounts.** A cookie identifies the browser. `/cihazlar` links a second device with a code.
-- **Corrections need the admin key**, except on the machine the site runs on. `pnpm ingest key` prints it.
+- **Corrections need the admin key** (entered once on `/cihazlar`), except under `pnpm dev` on your own machine. `pnpm ingest key` prints it.
 - **Not tested yet:** the production build (`pnpm build`) and Telegram alerts.
 
 ## Pages

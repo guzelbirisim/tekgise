@@ -19,19 +19,20 @@ export function setDevice(event: H3Event, id: string) {
 }
 
 /**
- * Corrections change what everyone sees, so they need the admin key (kept in a cookie after one visit to /yonetici).
- * Requests from this machine itself are trusted, so the owner never has to type it at home.
+ * Corrections change what everyone sees, so they need the admin key, kept in a cookie after it is entered on /cihazlar.
+ *
+ * While developing (`pnpm dev`) the machine itself is trusted, so nothing has to be typed. A built server never
+ * trusts an address: behind a tunnel or proxy every visitor arrives from localhost, and the headers that say
+ * otherwise can be forged.
  */
 export function isAdmin(event: H3Event): boolean {
+  if (isAdminKey(getCookie(event, 'yonetici'))) return true
+  if (!import.meta.dev) return false
   const loopback = (ip?: string) => !!ip && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(ip.trim())
-  // Behind a proxy the socket is always local, so the forwarded address has to be local too.
-  // A Cloudflare Tunnel also runs on this machine; it marks every visitor it brings in with their real address.
-  const forwarded = (getRequestHeader(event, 'cf-connecting-ip') ?? getRequestHeader(event, 'x-forwarded-for'))?.split(',')[0]
-  // The dev server hands requests over a pipe with no address, which only happens on this machine. In production a
-  // request without an address is the server calling itself while rendering a page for someone else: never trusted.
+  // The dev server hands requests over a pipe with no address; a forwarded address, if any, must be local too.
   const socket = event.node.req.socket?.remoteAddress
-  const local = (socket ? loopback(socket) : import.meta.dev) && (!forwarded || loopback(forwarded))
-  return local || isAdminKey(getCookie(event, 'yonetici'))
+  const forwarded = getRequestHeader(event, 'x-forwarded-for')?.split(',').map(p => p.trim()) ?? []
+  return (!socket || loopback(socket)) && forwarded.every(loopback)
 }
 
 export function requireAdmin(event: H3Event) {
