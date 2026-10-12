@@ -1,0 +1,148 @@
+// Each connector is run against a real response saved under test/fixtures (see scripts/fixtures.mjs).
+// When a seller changes its format, the matching test fails here instead of the site quietly going empty.
+import { readFileSync } from 'node:fs'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+process.env.TEKGISE_GAP_MS = '1'
+const { CONNECTORS } = await import('../core/connectors.ts')
+const { EXTRA_CONNECTORS } = await import('../core/connectors-extra.ts')
+
+const fixture = (path: string) => readFileSync(new URL(`./fixtures/${path}`, import.meta.url), 'utf8')
+const connector = (source: string) => [...CONNECTORS, ...EXTRA_CONNECTORS].find(c => c.source === source)!
+
+/** Answer fetches from fixtures: the first route whose text appears in the URL wins. Anything else is a 404. */
+function serve(routes: [string, string][]) {
+  vi.stubGlobal('fetch', vi.fn(async (url: string | URL) => {
+    const hit = routes.find(([part]) => String(url).includes(part))
+    return new Response(hit ? fixture(hit[1]) : 'not found', { status: hit ? 200 : 404 })
+  }))
+}
+
+// Fixtures are dated; freeze "today" just before they were captured so their events still count as upcoming.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-12T09:00:00+03:00') }) })
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+
+const localTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
+function wellFormed(rows: any[]) {
+  for (const r of rows) {
+    expect(r.title).toBeTruthy()
+    expect(r.url).toMatch(/^https:\/\//)
+    expect(r.startsAt).toMatch(localTime)
+    expect(r.eventKey).toBeTruthy()
+    expect(r.sourceId).toBeTruthy()
+  }
+}
+
+describe('biletix', () => {
+  it('lists events from the search index', async () => {
+    serve([['/solr/tr/select', 'biletix/solr.json']])
+    const { rows } = await connector('biletix').list()
+    expect(rows).toHaveLength(3)
+    wellFormed(rows!)
+    expect(rows![0]!.srcCat).toMatch(/\$MUSIC$/)
+    expect(rows![0]!.city).toBeTruthy()
+  })
+  it('reads sessions, price and coordinates from the event page', async () => {
+    serve([['/solr/tr/select', 'biletix/solr.json'], ['/etkinlik/', 'biletix/event.html']])
+    const stub = (await connector('biletix').list()).rows![0]!
+    const rows = await connector('biletix').detail!(stub.eventKey, stub)
+    expect(rows.length).toBeGreaterThan(0)
+    wellFormed(rows)
+    expect(rows[0]!.lat).toBeGreaterThan(30)
+    expect(rows.some(r => (r.priceMin ?? 0) > 0)).toBe(true)
+  })
+})
+
+describe('passo', () => {
+  const routes: [string, string][] = [['getallgenres', 'passo/genres.json'], ['allevents', 'passo/allevents.json'], ['geteventdetails', 'passo/detail.json']]
+  it('lists events with a category and city', async () => {
+    serve(routes)
+    const { rows } = await connector('passo').list()
+    expect(rows!.length).toBeGreaterThan(0)
+    wellFormed(rows!)
+    expect(rows![0]!.srcCat).toBeTruthy()
+  })
+  it('reads the price range and coordinates from the detail call', async () => {
+    serve(routes)
+    const stub = (await connector('passo').list()).rows![0]!
+    const [row] = await connector('passo').detail!(stub.eventKey, stub)
+    expect(row!.priceMin).toBeGreaterThan(0)
+    expect(row!.priceMax).toBeGreaterThanOrEqual(row!.priceMin!)
+    expect(row!.lat).toBeGreaterThan(30)
+  })
+})
+
+describe('bugece', () => {
+  it('lists events complete with price and coordinates', async () => {
+    serve([['/api/list', 'bugece/list.json']])
+    const result = await connector('bugece').list()
+    expect(result.detailed).toBe(true)
+    expect(result.rows).toHaveLength(3)
+    wellFormed(result.rows!)
+    expect(result.rows![0]!.lat).toBeGreaterThan(30)
+  })
+})
+
+describe('biletinial', () => {
+  // The listing answers every category with the same three items; rows are keyed by session, so they collapse.
+  const routes: [string, string][] = [['eventGroupId', 'biletinial/list.json'], ['GetMoreItems', 'biletinial/list.json'], ['/tr-tr/', 'biletinial/event.html']]
+  it('lists one row per session', async () => {
+    // Page 0 answers, later pages are empty, as on the real site.
+    vi.stubGlobal('fetch', vi.fn(async (url: string | URL) => {
+      const first = /page=0\b/.test(String(url)) || /eventGroupId=\d+.*page=1\b/.test(String(url))
+      return new Response(first ? fixture('biletinial/list.json') : '{"items":[],"hasMore":false}')
+    }))
+    const { rows } = await connector('biletinial').list()
+    expect(rows!.length).toBeGreaterThan(0)
+    wellFormed(rows!)
+    expect(rows![0]!.image).toMatch(/^https:\/\//)
+  })
+  it('reads each session with price and coordinates from the event page', async () => {
+    serve(routes)
+    const stub = { source: 'biletinial', sourceId: 'x', eventKey: 'muzik/x', url: 'https://biletinial.com/tr-tr/muzik/x', title: 'x', startsAt: '2026-10-20T20:00', venue: '', city: null }
+    const rows = await connector('biletinial').detail!('muzik/x', stub)
+    expect(rows.length).toBeGreaterThan(0)
+    wellFormed(rows)
+    expect(rows[0]!.lat).toBeGreaterThan(30)
+    expect(rows.some(r => (r.priceMin ?? 0) > 0)).toBe(true)
+  })
+})
+
+describe('bubilet', () => {
+  it('takes event pages from the sitemap and nothing else', async () => {
+    serve([['sitemap.xml', 'bubilet/sitemap.xml']])
+    const { keys } = await connector('bubilet').list()
+    expect(keys).toHaveLength(3)
+    expect(keys![0]).toMatch(/^\/[a-z-]+\/etkinlik\//)
+  })
+  it('reads sessions from the structured data on an event page', async () => {
+    serve([['/etkinlik/', 'bubilet/event.html']])
+    const rows = await connector('bubilet').detail!('/istanbul/etkinlik/ornek', null)
+    expect(rows.length).toBeGreaterThan(0)
+    wellFormed(rows)
+    expect(rows[0]!.lat).toBeGreaterThan(30)
+    expect(rows[0]!.priceMin).toBeGreaterThan(0)
+    expect(rows[0]!.srcCat).toBeTruthy()
+  })
+})
+
+describe('smaller sellers', () => {
+  it('İş Sanat lists events from its REST API', async () => {
+    serve([['issanat.com.tr', 'issanat/events.json']])
+    const { rows } = await connector('issanat').list()
+    expect(rows!.length).toBeGreaterThan(0)
+    wellFormed(rows!)
+  })
+  it('Mobilet lists live events from its search call', async () => {
+    serve([['searchEvent', 'mobilet/search.json']])
+    const { rows } = await connector('mobilet').list()
+    expect(rows!.length).toBeGreaterThan(0)
+    wellFormed(rows!)
+  })
+  it('BiletimGO lists upcoming events from its calendar page', async () => {
+    serve([['etkinlik-takvimi', 'biletimgo/etkinlik-takvimi.html']])
+    const { rows } = await connector('biletimgo').list()
+    expect(rows!.length).toBeGreaterThan(0)
+    wellFormed(rows!)
+  })
+})

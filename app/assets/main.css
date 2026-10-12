@@ -1,0 +1,112 @@
+/* tekgise: a night-time poster wall. The interface stays indigo and quiet; posters bring the colour,
+   and anything you can act on is printed on cream ticket stock. */
+
+:root {
+  --gece: #17132b;        /* page: deep indigo night */
+  --gece-2: #211b3f;      /* raised surface */
+  --gece-3: #332b5c;      /* borders, quiet fills */
+  --bilet: #f4ead2;       /* ticket stock: primary text and ticket surfaces */
+  --murekkep: #1b1633;    /* ink printed on ticket stock */
+  --isik: #ffb627;        /* marquee amber: selection and price */
+  --soluk: #a9a2c9;       /* secondary text */
+  --tukendi: #ff7a6b;     /* sold out */
+
+  --display: 'Bricolage Grotesque', 'Arial Narrow', sans-serif;
+  --body: 'Instrument Sans', system-ui, sans-serif;
+
+  --page: min(1320px, 100% - 2 * var(--gutter));
+  --gutter: clamp(16px, 4vw, 40px);
+  --radius: 14px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  color-scheme: dark;
+  background: var(--gece);
+  color: var(--bilet);
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+  scrollbar-color: var(--gece-3) var(--gece);
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  background:
+    radial-gradient(1100px 520px at 12% -8%, rgb(255 182 39 / 0.10), transparent 62%),
+    radial-gradient(900px 600px at 96% 4%, rgb(126 87 255 / 0.20), transparent 60%),
+    var(--gece);
+  background-attachment: fixed;
+}
+
+h1, h2, h3, p { margin: 0; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+input, select { font: inherit; color: inherit; }
+img { display: block; max-width: 100%; }
+
+:focus-visible { outline: 2px solid var(--isik); outline-offset: 3px; border-radius: 6px; }
+
+.wrap { width: var(--page); margin-inline: auto; }
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* A chip: quiet until chosen, then it becomes a piece of ticket. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gece-3);
+  background: rgb(33 27 63 / 0.7);
+  color: var(--bilet);
+  font-size: 0.94rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.18s var(--ease), border-color 0.18s var(--ease), color 0.18s var(--ease), transform 0.18s var(--ease);
+}
+.chip:hover { border-color: var(--soluk); }
+.chip:active { transform: scale(0.97); }
+.chip[aria-pressed='true'], .chip.is-on {
+  background: var(--bilet);
+  border-color: var(--bilet);
+  color: var(--murekkep);
+}
+.chip .count { font-size: 0.8rem; color: var(--soluk); font-variant-numeric: tabular-nums; }
+.chip[aria-pressed='true'] .count, .chip.is-on .count { color: rgb(27 22 51 / 0.6); }
+.chip:disabled { opacity: 0.38; cursor: default; }
+
+/* Horizontal rails that scroll under the finger without showing a bar. */
+.rail {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-block: 2px;
+  margin-inline: calc(var(--gutter) * -1);
+  padding-inline: var(--gutter);
+  scroll-padding-inline: var(--gutter);
+}
+.rail::-webkit-scrollbar { display: none; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 44vw), 1fr));
+  gap: clamp(18px, 2.4vw, 30px) clamp(12px, 1.6vw, 22px);
+}
+@media (max-width: 520px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.22s; }

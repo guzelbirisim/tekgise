@@ -1,0 +1,62 @@
+{
+ "hasMore": true,
+ "items": [
+  {
+   "id": 1621,
+   "name": "Levent Yüksel",
+   "seoUrl": "levent-yuksel",
+   "imageUrl": "/Uploads/Films/levent-yuksel-2026323204325db7914e09047403086c362e5fc0330b2.jpg",
+   "cityName": "İzmir",
+   "saloonName": "İzmir Kültürpark Açık Hava Tiyatrosu",
+   "saloonCount": 0,
+   "date": null,
+   "isOpenTicket": false,
+   "avgRate": 5,
+   "commentCount": 45,
+   "showOnAllCities": false,
+   "isImax": false,
+   "seances": [
+    "2026-10-14T21:00:00"
+   ],
+   "organizerUrl": "muzik"
+  },
+  {
+   "id": 45997,
+   "name": "Yalın Konseri",
+   "seoUrl": "yalin-konser-biletleri",
+   "imageUrl": "/Uploads/Films/yalin-konseri-202684202328ac66f729d41416cb6ac8bd102740fef.jpg",
+   "cityName": "Adana",
+   "saloonName": "Adana Uluslararası Fuar ve Kongre Merkezi Açıkhava",
+   "saloonCount": 0,
+   "date": null,
+   "isOpenTicket": false,
+   "avgRate": 4.8,
+   "commentCount": 75,
+   "showOnAllCities": false,
+   "isImax": false,
+   "seances": [
+    "2026-10-17T21:00:00"
+   ],
+   "organizerUrl": "muzik"
+  },
+  {
+   "id": 2147,
+   "name": "Şebnem Ferah",
+   "seoUrl": "sebnem-ferah",
+   "imageUrl": "/Uploads/Films/sebnem-ferah-2026914131652e955cd35883649008d0cf3713b76f02b.jpg",
+   "cityName": "İstanbul Avrupa",
+   "saloonName": "KüçükÇiftlik Park",
+   "saloonCount": 0,
+   "date": null,
+   "isOpenTicket": false,
+   "avgRate": 4.9,
+   "commentCount": 15,
+   "showOnAllCities": false,
+   "isImax": false,
+   "seances": [
+    "2026-10-17T21:30:00"
+   ],
+   "organizerUrl": "muzik"
+  }
+ ]
+}

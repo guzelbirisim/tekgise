@@ -1,0 +1,28 @@
+{
+  "name": "tekgise",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "preview": "nuxt preview",
+    "ingest": "node --disable-warning=ExperimentalWarning core/cli.ts",
+    "postinstall": "nuxt prepare",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@iconify-json/ph": "^1.2.2",
+    "@nuxt/icon": "^2.5.1",
+    "cheerio": "^1.2.0",
+    "gsap": "^3.15.0",
+    "leaflet": "^1.9.4",
+    "nuxt": "^4.6.1",
+    "vue": "^3.5.43",
+    "vue-router": "^5.4.0"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/leaflet": "^1.9.22",
+    "vitest": "^5.0.4"
+  }
+}

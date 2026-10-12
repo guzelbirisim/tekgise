@@ -1,0 +1,80 @@
+{
+ "totalItemCount": 6,
+ "valueList": [
+  {
+   "id": 4615,
+   "name": "Futbol",
+   "seoUrl": "futbol-mac-biletleri",
+   "seoDescription": "Tuttuğun takımın tüm maç biletleri Türkiye'nin resmi bilet sitesi Passo'da. Hemen takımın online maç biletini Passo'dan satın al, sahada takımının yanında ol.",
+   "seoTitle": "Futbol Maç Biletleri | Passo",
+   "superAppAktifIcon": "06112023162632-futbol.png",
+   "superAppMainIcon": "06112023162632-futbol.png",
+   "superAppPasifIcon": "06112023162632-futbol.png",
+   "webMainIcon": "18042025175151-futbol-black.svg",
+   "webMainPasifIcon": "18042025174904-futbol.svg"
+  },
+  {
+   "id": 8615,
+   "name": "Müzik",
+   "seoUrl": "muzik-konser-festival-biletleri",
+   "seoDescription": "Pop, rock, caz, metal, opera, klasik.. Tüm tarzlardaki konser biletleri Türkiye'nin resmi bilet sitesi Passo'da. Dilediğin konser biletini Passo'dan hemen satın al.",
+   "seoTitle": "Müzik, Konser, Festival Biletleri | Passo",
+   "superAppAktifIcon": "12022024154532-muzik.png",
+   "superAppMainIcon": "12022024154532-muzik.png",
+   "superAppPasifIcon": "12022024154532-muzik.png",
+   "webMainIcon": "18042025175249-muzik-black.svg",
+   "webMainPasifIcon": "18042025173035-muzik.svg"
+  },
+  {
+   "id": 11615,
+   "name": "Sahne",
+   "seoUrl": "performans-sanatlari-tiyatro-dans-standup-muzikal-bilet",
+   "seoDescription": "Aradığın tüm tiyatro, müzikal, stand up ve dans biletleri Türkiye'nin resmi bilet sitesi Passo'da. Dilediğin sahne sanatları biletini Passo'dan hemen satın al, sevdiklerinle keyifli anlar yaşa.",
+   "seoTitle": "Performans Sanatları, Tiyatro, Dans, Stand Up, Müzikal Biletleri | Passo",
+   "superAppAktifIcon": "06112023162731-sahne.png",
+   "superAppMainIcon": "06112023162731-sahne.png",
+   "superAppPasifIcon": "06112023162731-sahne.png",
+   "webMainIcon": "01082025011202-sahne_guncel.svg",
+   "webMainPasifIcon": "01082025012023-sahne2.svg"
+  },
+  {
+   "id": 13615,
+   "name": "Spor",
+   "seoUrl": "spor-basketbol-etkinlik-mac-biletleri",
+   "seoDescription": "Aradığın tüm spor, basketbol maçı biletleri Türkiye'nin resmi bilet sitesi Passo'da. Dilediğin basketbol maçı biletini Passo'dan satın alabilirsin. Hemen Tıkla!",
+   "seoTitle": "Spor Etkinlik Biletleri - Passo",
+   "superAppAktifIcon": "10012024131025-spor_kopyasi.png",
+   "superAppMainIcon": "10012024131025-spor_kopyasi.png",
+   "superAppPasifIcon": "10012024131025-spor_kopyasi.png",
+   "webMainIcon": "18042025175351-spor-black.svg",
+   "webMainPasifIcon": "18042025174157-spor.svg"
+  },
+  {
+   "id": 15615,
+   "name": "Müze",
+   "seoUrl": "muze-tarihi-mekan-saray-giris-biletleri",
+   "seoDescription": "Müze, tarihi mekan ve saraylara giriş biletiniz passo.com.tr ve Passo mobil uygulamasında. Hemen tıklayın, tarihi mekan ve müze giriş biletinizi kolayca satın alın.",
+   "seoTitle": "Müze Giriş Biletleri | Passo",
+   "superAppAktifIcon": "06112023162941-muze.png",
+   "superAppMainIcon": "06112023162941-muze.png",
+   "superAppPasifIcon": "06112023162941-muze.png",
+   "webMainIcon": "18042025175418-muze-black.svg",
+   "webMainPasifIcon": "18042025174316-muze.svg"
+  },
+  {
+   "id": 12615,
+   "name": "Diğer",
+   "seoUrl": "diger-etkinlik-biletleri",
+   "seoDescription": "Sevdiklerinle birlikte güzel vakit geçirebileceğin tüm etkinlik biletleri Türkiye'nin resmi bilet sitesi Passo'da. Dilediğin etkinlik biletini hemen satın al.",
+   "seoTitle": "Diğer Etkinlik Biletleri - Passo",
+   "superAppAktifIcon": "06112023162757-diger.png",
+   "superAppMainIcon": "06112023162757-diger.png",
+   "superAppPasifIcon": "06112023162757-diger.png",
+   "webMainIcon": "18042025175445-diger-black.svg",
+   "webMainPasifIcon": "18042025173922-diger.svg"
+  }
+ ],
+ "isError": false,
+ "isHtml": false,
+ "resultCode": 0
+}

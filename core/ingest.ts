@@ -1,0 +1,94 @@
+// The ingest steps, shared by the command line (core/cli.ts) and the server's scheduled refresh.
+import { build } from './build.ts'
+import { CONNECTORS as MAIN_CONNECTORS } from './connectors.ts'
+import { EXTRA_CONNECTORS } from './connectors-extra.ts'
+import { applyDetail, applyKeys, applyList, db, detailQueue, recordRun, shrankTooMuch, stubFor } from './db.ts'
+import { lookUpGenres } from './genres.ts'
+import type { Listing } from './db.ts'
+import { notify } from './notify.ts'
+
+const CONNECTORS = [...MAIN_CONNECTORS, ...EXTRA_CONNECTORS]
+
+export const log = (...a: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...a)
+
+/** Sellers sometimes leave the price off one session of an event; its other sessions are the best estimate. */
+function fillPrices(rows: Listing[]): Listing[] {
+  const known = rows.map(r => r.priceMin).filter((p): p is number => p != null && p > 0)
+  if (!known.length || known.length === rows.length) return rows
+  const low = Math.min(...known)
+  return rows.map(r => (r.priceMin == null ? { ...r, priceMin: low } : r))
+}
+
+/** Cheap pass: every seller's catalogue. */
+export async function list(only?: string) {
+  await Promise.all(CONNECTORS.filter(c => !only || c.source === only).map(async (c) => {
+    try {
+      const { rows, keys, detailed } = await c.list()
+      const count = rows ? new Set(rows.map(r => r.eventKey)).size : keys?.length ?? 0
+      const shrank = shrankTooMuch(c.source, count)
+      recordRun(c.source, 'list', count, count > 0 && !shrank, shrank ? 'Liste yarıdan fazla küçüldü; eski veriler korundu' : count ? undefined : 'Liste boş döndü')
+      if (keys) applyKeys(c.source, keys)
+      if (rows && detailed) {
+        // The listing already has everything, so each event is stored as if its detail was fetched.
+        const byEvent = Map.groupBy(rows, r => r.eventKey)
+        applyList(c.source, rows, { complete: true })
+        for (const [key, list] of byEvent) applyDetail(c.source, key, list)
+      }
+      else if (rows) {
+        applyList(c.source, rows, { complete: true })
+      }
+      log(c.label, 'listed', rows?.length ?? keys?.length ?? 0)
+    }
+    catch (e: any) {
+      log(c.label, 'list failed:', e.message)
+      recordRun(c.source, 'list', 0, false, String(e.message).slice(0, 200))
+    }
+  }))
+}
+
+/** Expensive pass: prices and coordinates for up to `max` events per seller, new ones first. */
+export async function detail(max: number, only?: string) {
+  await Promise.all(CONNECTORS.filter(c => c.detail && (!only || c.source === only)).map(async (c) => {
+    const queue = detailQueue(c.source, max)
+    let done = 0, empty = 0, failed = 0, streak = 0
+    for (const key of queue) {
+      try {
+        const rows = fillPrices(await c.detail!(key, stubFor(c.source, key)))
+        applyDetail(c.source, key, rows, rows.length > 0)
+        if (!rows.length) empty++
+        streak = 0
+      }
+      catch (e: any) {
+        failed++
+        applyDetail(c.source, key, [], false)
+        // A run of failures means the seller is blocking or down; stop instead of hammering it.
+        if (++streak >= 8) { log(c.label, 'stopping after repeated failures:', e.message); break }
+      }
+      if (++done % 100 === 0) log(c.label, `${done}/${queue.length}`, `(${empty} empty, ${failed} failed)`)
+      if (done % 500 === 0) log('rebuilt', build())
+    }
+    log(c.label, 'details done', done, `(${empty} empty, ${failed} failed)`)
+    if (done) recordRun(c.source, 'detail', done, failed + empty < Math.max(3, done * 0.3), failed + empty ? `${empty} boş, ${failed} hatalı` : undefined)
+  }))
+}
+
+let running = false
+
+/** The whole refresh: catalogue, details for new and stale events, merge, then alerts. One at a time. */
+export async function refresh(max = 300) {
+  if (running) return { skipped: 'a refresh is already running' }
+  running = true
+  const started = Date.now()
+  try {
+    await list()
+    log('built', build())
+    await detail(max)
+    await lookUpGenres(150)
+    const built = build()
+    const alerts = await notify()
+    db().prepare('insert or replace into meta (key, value) values (?, ?)').run('refreshed_at', new Date().toISOString())
+    log('refresh done', built, alerts)
+    return { ...built, alerts, seconds: Math.round((Date.now() - started) / 1000) }
+  }
+  finally { running = false }
+}

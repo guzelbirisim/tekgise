@@ -1,0 +1,255 @@
+// One SQLite file holds everything: raw listings per seller, the merged events built from them, and the search index.
+import { mkdirSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+
+/** One session of one event at one seller. */
+export interface Listing {
+  source: string
+  /** The seller's id for this session; unique within the seller. */
+  sourceId: string
+  /** The seller's id for the event the session belongs to. */
+  eventKey: string
+  url: string
+  title: string
+  /** Local time in Europe/Istanbul, "2026-10-17T21:00". */
+  startsAt: string
+  venue: string
+  city: string | null
+  lat?: number | null
+  lon?: number | null
+  /** Lira. */
+  priceMin?: number | null
+  priceMax?: number | null
+  soldOut?: boolean
+  srcCat?: string | null
+  performers?: string[]
+  image?: string | null
+  /** İstanbul district, when the seller's address names one. */
+  district?: string | null
+  /** The seller's own description, as plain text. */
+  description?: string | null
+}
+
+const SCHEMA = `
+create table if not exists listings (
+  id integer primary key,
+  source text not null, source_id text not null, event_key text not null,
+  url text not null, title text not null, starts_at text not null,
+  venue text not null default '', city text, lat real, lon real,
+  price_min real, price_max real, sold_out integer not null default 0,
+  src_cat text, performers text, image text,
+  detailed integer not null default 0, last_seen text not null,
+  event_id text,
+  unique (source, source_id)
+);
+create index if not exists listings_event_key on listings (source, event_key);
+create index if not exists listings_event on listings (event_id, starts_at);
+create index if not exists listings_start on listings (starts_at);
+
+-- When we first saw each seller event, kept apart from listings because those rows get replaced.
+create table if not exists seen (source text, event_key text, first_seen text not null, primary key (source, event_key));
+
+-- Detail fetches: one row per seller event. fetched_at null means "not fetched yet".
+create table if not exists fetches (
+  source text, event_key text, sort_at text, fetched_at text, ok integer,
+  primary key (source, event_key)
+);
+
+create table if not exists events (
+  id text primary key,
+  title text not null, cat text not null, sub text,
+  city text, side text, venue text, lat real, lon real, image text,
+  first_start text not null, last_start text not null, sessions integer not null,
+  price_min real, price_max real, sellers text not null, sold_out integer not null default 0,
+  first_seen text not null, venue_slug text,
+  district text,
+  -- Open nearly every day (a museum, a theme park): kept out of the day-by-day lists.
+  ongoing integer not null default 0,
+  -- Lira saved by buying from the cheapest seller instead of the dearest, for the same session.
+  saving real,
+  description text, description_source text
+);
+create index if not exists events_venue on events (venue_slug);
+
+create table if not exists artists (slug text primary key, name text not null, image text, events integer not null);
+create table if not exists event_artists (event_id text, slug text, primary key (event_id, slug));
+create index if not exists event_artists_slug on event_artists (slug);
+create table if not exists venues (slug text primary key, name text not null, city text, lat real, lon real, events integer not null);
+
+-- A saved search that reports events first seen after it was last looked at. One browser is one "device".
+create table if not exists alerts (
+  id integer primary key, device text not null, label text not null, query text not null, link text not null,
+  created_at text not null, seen_at text not null, notified_at text
+);
+create index if not exists alerts_device on alerts (device);
+
+-- Hand corrections to the automatic merge. a and b are listing group keys (see groupKey in build.ts).
+create table if not exists overrides (
+  id integer primary key, kind text not null check (kind in ('merge', 'split')), a text not null, b text not null,
+  note text, created_at text not null, unique (kind, a, b)
+);
+-- Hand-picked categories, keyed by the normalised title so every date of a tour follows.
+create table if not exists cat_overrides (title_key text primary key, cat text not null, sub text, title text, created_at text not null);
+create index if not exists events_city on events (city);
+create index if not exists events_cat on events (cat, sub);
+create virtual table if not exists events_fts using fts5 (id unindexed, text, tokenize = 'trigram');
+create table if not exists meta (key text primary key, value text);
+
+-- Every word in the search index with how often it occurs, for correcting typos.
+create table if not exists terms (term text primary key, n integer not null);
+
+-- What each event looked like at the last build, and what changed since: the source of price and availability alerts.
+create table if not exists event_state (event_id text primary key, title text, price_min real, sold_out integer, sellers text);
+create table if not exists event_changes (
+  id integer primary key, event_id text not null, title text not null,
+  kind text not null, old text, new text, at text not null
+);
+create index if not exists event_changes_event on event_changes (event_id, at);
+
+-- One row per connector run, for the status page.
+create table if not exists runs (id integer primary key, source text not null, kind text not null, at text not null, count integer, ok integer not null, note text);
+create index if not exists runs_source on runs (source, at);
+
+-- A profile is what a browser's cookie points at. Its short code links another device to the same profile.
+create table if not exists profiles (id text primary key, code text unique not null, created_at text not null);
+-- Saved events, stored by listing group so they survive event ids changing after a merge.
+create table if not exists favorites (profile text, gkey text, event_id text, title text, added_at text not null, primary key (profile, gkey));
+
+-- Genres looked up for artists no seller gave a genre to.
+create table if not exists artist_genres (slug text primary key, sub text, source text not null, at text not null);
+`
+
+let handle: DatabaseSync | undefined
+
+export function db(): DatabaseSync {
+  if (handle) return handle
+  const file = resolve(process.env.TEKGISE_DB ?? 'data/tekgise.db')
+  mkdirSync(dirname(file), { recursive: true })
+  handle = new DatabaseSync(file)
+  handle.exec('pragma journal_mode = wal; pragma busy_timeout = 5000; pragma synchronous = normal;')
+  // Events are rebuilt from listings on every run, so an out-of-date table is simply dropped.
+  const columns = handle.prepare(`select name from pragma_table_info('events')`).all() as { name: string }[]
+  if (columns.length && !columns.some(c => c.name === 'ongoing')) handle.exec('drop table events')
+  handle.exec(SCHEMA)
+  const listingColumns = (handle.prepare(`select name from pragma_table_info('listings')`).all() as { name: string }[]).map(c => c.name)
+  for (const [name, type] of [['district', 'text'], ['description', 'text'], ['suspect', 'integer not null default 0']] as const)
+    if (!listingColumns.includes(name)) handle.exec(`alter table listings add column ${name} ${type}`)
+  return handle
+}
+
+export function tx<T>(fn: () => T): T {
+  const d = db()
+  d.exec('begin immediate')
+  try {
+    const out = fn()
+    d.exec('commit')
+    return out
+  }
+  catch (e) {
+    d.exec('rollback')
+    throw e
+  }
+}
+
+const now = () => new Date().toISOString()
+
+function insert(l: Listing, detailed: boolean) {
+  db().prepare(`insert or replace into listings (source, source_id, event_key, url, title, starts_at, venue, city, lat, lon, price_min, price_max, sold_out, src_cat, performers, image, detailed, last_seen, district, description)
+    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    l.source, l.sourceId, l.eventKey, l.url, l.title, l.startsAt, l.venue ?? '', l.city ?? null, l.lat ?? null, l.lon ?? null,
+    l.priceMin ?? null, l.priceMax ?? null, l.soldOut ? 1 : 0, l.srcCat ?? null, JSON.stringify(l.performers ?? []), l.image ?? null, detailed ? 1 : 0, now(),
+    l.district ?? null, l.description ? l.description.slice(0, 2400) : null,
+  )
+}
+
+function remember(source: string, eventKey: string, sortAt: string | null) {
+  db().prepare('insert or ignore into seen (source, event_key, first_seen) values (?, ?, ?)').run(source, eventKey, now())
+  db().prepare('insert into fetches (source, event_key, sort_at) values (?, ?, ?) on conflict do update set sort_at = excluded.sort_at').run(source, eventKey, sortAt)
+}
+
+/**
+ * Store what a seller's listing call returned. Events that already have detailed rows are only refreshed,
+ * since the listing knows less than the detail page. Events the seller no longer lists are removed.
+ */
+export function applyList(source: string, rows: Listing[], opts: { complete: boolean }) {
+  const groups = new Map<string, Listing[]>()
+  for (const r of rows) groups.set(r.eventKey, [...(groups.get(r.eventKey) ?? []), r])
+  tx(() => {
+    const d = db()
+    const hasDetail = d.prepare('select 1 from listings where source = ? and event_key = ? and detailed = 1 limit 1')
+    for (const [key, list] of groups) {
+      const sortAt = list.map(l => l.startsAt).sort()[0]!
+      remember(source, key, sortAt)
+      if (hasDetail.get(source, key)) {
+        d.prepare('update listings set last_seen = ? where source = ? and event_key = ?').run(now(), source, key)
+        if (opts.complete && list.every(l => l.soldOut)) d.prepare('update listings set sold_out = 1 where source = ? and event_key = ?').run(source, key)
+        continue
+      }
+      d.prepare('delete from listings where source = ? and event_key = ?').run(source, key)
+      for (const l of list) insert(l, false)
+    }
+    if (opts.complete && groups.size && !shrankTooMuch(source, groups.size)) forget(source, new Set(groups.keys()))
+  })
+}
+
+/** True when a listing came back with under half the events we already hold for that seller. */
+export function shrankTooMuch(source: string, incoming: number): boolean {
+  const known = (db().prepare('select count(*) as n from fetches where source = ?').get(source) as { n: number }).n
+  return known >= 40 && incoming < known * 0.5
+}
+
+export function recordRun(source: string, kind: 'list' | 'detail', count: number, ok: boolean, note?: string) {
+  db().prepare('insert into runs (source, kind, at, count, ok, note) values (?, ?, ?, ?, ?, ?)').run(source, kind, now(), count, ok ? 1 : 0, note ?? null)
+  db().prepare(`delete from runs where at < ?`).run(new Date(Date.now() - 30 * 86400e3).toISOString())
+}
+
+/** Record event keys that have no listing data yet (a sitemap). */
+export function applyKeys(source: string, keys: string[]) {
+  tx(() => {
+    for (const k of keys) remember(source, k, null)
+    if (keys.length && !shrankTooMuch(source, keys.length)) {
+      forget(source, new Set(keys))
+      db().prepare('update listings set last_seen = ? where source = ?').run(now(), source)
+    }
+  })
+}
+
+function forget(source: string, keep: Set<string>) {
+  const d = db()
+  const known = d.prepare('select event_key from fetches where source = ?').all(source) as { event_key: string }[]
+  for (const { event_key } of known) {
+    if (keep.has(event_key)) continue
+    d.prepare('delete from listings where source = ? and event_key = ?').run(source, event_key)
+    d.prepare('delete from fetches where source = ? and event_key = ?').run(source, event_key)
+  }
+}
+
+/** Replace an event's rows with what its detail page said. An empty result keeps the old rows and just records the attempt. */
+export function applyDetail(source: string, eventKey: string, rows: Listing[], ok = true) {
+  tx(() => {
+    const d = db()
+    if (rows.length) {
+      // Keep the rows attached to their merged event, so the site does not lose it until the next build.
+      const prev = d.prepare('select event_id from listings where source = ? and event_key = ? and event_id is not null limit 1').get(source, eventKey) as { event_id: string } | undefined
+      d.prepare('delete from listings where source = ? and event_key = ?').run(source, eventKey)
+      for (const l of rows) insert(l, true)
+      if (prev) d.prepare('update listings set event_id = ? where source = ? and event_key = ?').run(prev.event_id, source, eventKey)
+    }
+    d.prepare('insert into fetches (source, event_key, fetched_at, ok) values (?, ?, ?, ?) on conflict do update set fetched_at = excluded.fetched_at, ok = excluded.ok').run(source, eventKey, now(), ok ? 1 : 0)
+    d.prepare('insert or ignore into seen (source, event_key, first_seen) values (?, ?, ?)').run(source, eventKey, now())
+  })
+}
+
+/** Event keys to fetch next: never-fetched first (soonest events first), then the stalest. */
+export function detailQueue(source: string, max: number, refreshAfterHours = 72): string[] {
+  const cutoff = new Date(Date.now() - refreshAfterHours * 3600e3).toISOString()
+  return (db().prepare(`select event_key from fetches where source = ? and (fetched_at is null or fetched_at < ?)
+    order by fetched_at is not null, coalesce(sort_at, '9999'), fetched_at limit ?`).all(source, cutoff, max) as { event_key: string }[]).map(r => r.event_key)
+}
+
+export function stubFor(source: string, eventKey: string): Listing | null {
+  const r = db().prepare('select * from listings where source = ? and event_key = ? order by starts_at limit 1').get(source, eventKey) as any
+  if (!r) return null
+  return { source: r.source, sourceId: r.source_id, eventKey: r.event_key, url: r.url, title: r.title, startsAt: r.starts_at, venue: r.venue, city: r.city, lat: r.lat, lon: r.lon, priceMin: r.price_min, priceMax: r.price_max, soldOut: !!r.sold_out, srcCat: r.src_cat, performers: JSON.parse(r.performers ?? '[]'), image: r.image, district: r.district, description: r.description }
+}

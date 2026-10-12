@@ -1,0 +1,404 @@
+{
+ "data": {
+  "hits": [
+   {
+    "_id": "6a89ee5f88517765029a8a93",
+    "name": "ARENA FIGHT NIGHTS — AFN VOL.004",
+    "date": "2026-11-21T14:00:00.000Z",
+    "start_time": "2026-11-21T14:00:00.000Z",
+    "end_time": "2026-11-21T21:00:00.000Z",
+    "venue": {
+     "name": "Ora Arena",
+     "slug": "ora-arena"
+    },
+    "slug": "arena-fight-nights-afn-vol004-11-21-26--5368d672",
+    "image": "https://cdn.bugece.co/82420ac9-7430-45c1-b7db-dec16bfce745",
+    "music_categories": [
+     {
+      "name": "House",
+      "name_tr": "House@@house-t9ifn0p8yfgooeh1kvy7",
+      "name_en": "House@@house-t9ifn0p8yfgooeh1kvy7"
+     },
+     {
+      "name": "Tech House",
+      "name_tr": "Tech House@@tech-house-0fl7sf60bz2ufuu45djeyfk",
+      "name_en": "Tech House@@tech-house-0fl7sf60bz2ufuu45djeyfk"
+     },
+     {
+      "name": "Rap",
+      "name_tr": "Rap@@rap-vydmk9jyfpph98uyub9hsf",
+      "name_en": "Rap@@rap-vydmk9jyfpph98uyub9hsf"
+     }
+    ],
+    "city": {
+     "name": "Istanbul"
+    },
+    "banner_image": "https://cdn.bugece.co/c0beb467-312d-4eea-ab5c-24ea08335b83",
+    "popularity": 69997,
+    "_geo": {
+     "lat": 41.0414925,
+     "lng": 28.8850756
+    },
+    "sections": [
+     {
+      "slug": "simdi-satin-al-fh9dc",
+      "name_tr": "Şimdi Satın Al",
+      "name_en": "Buy Now"
+     },
+     {
+      "slug": "top-10-on-bugece-0k6zl",
+      "name_tr": "TOP 10 on BUGECE",
+      "name_en": "TOP 10 on BUGECE"
+     },
+     {
+      "slug": "istanbul-fveeh",
+      "name_tr": "Istanbul",
+      "name_en": "Istanbul"
+     },
+     {
+      "slug": "sadece-bugecede-fhgv1",
+      "name_tr": "Sadece BUGECE'de",
+      "name_en": "Only on BUGECE"
+     }
+    ],
+    "badges": [],
+    "show_price": true,
+    "starting_from": 600,
+    "starting_from_format": "₺600"
+   },
+   {
+    "_id": "69f855dae6145a00843ebf67",
+    "name": "Unreal x Jeton: Cloudy All Night Long B2B Special",
+    "date": "2026-10-17T19:00:00.000Z",
+    "start_time": "2026-10-17T19:00:00.000Z",
+    "end_time": "2026-10-18T01:00:00.000Z",
+    "venue": {
+     "name": "Istanbul Congress Center",
+     "slug": "istanbul-congress-center"
+    },
+    "slug": "unreal-x-jeton-cloudy-all-night-long-b2b-special-10-17-26--b1f15bf9",
+    "image": "https://cdn.bugece.co/682c318d-44c3-4915-9e92-9ae49dc12cab",
+    "music_categories": [
+     {
+      "name": "Hard Techno",
+      "name_tr": "Hard Techno@@hard-techno-5qj6p2h7ej9aii4jkclnxa",
+      "name_en": "Hard Techno@@hard-techno-5qj6p2h7ej9aii4jkclnxa"
+     }
+    ],
+    "city": {
+     "name": "Istanbul"
+    },
+    "banner_image": "https://cdn.bugece.co/fa91417b-f911-427a-b1b8-6776cd9b2c0a",
+    "popularity": 38145,
+    "_geo": {
+     "lat": 41.0463678,
+     "lng": 28.9863605
+    },
+    "sections": [
+     {
+      "slug": "simdi-satin-al-fh9dc",
+      "name_tr": "Şimdi Satın Al",
+      "name_en": "Buy Now"
+     },
+     {
+      "slug": "hot-tickets-972b9",
+      "name_tr": "Hot Tickets",
+      "name_en": "Hot Tickets"
+     },
+     {
+      "slug": "top-10-on-bugece-0k6zl",
+      "name_tr": "TOP 10 on BUGECE",
+      "name_en": "TOP 10 on BUGECE"
+     },
+     {
+      "slug": "techno-event-d5pg1",
+      "name_tr": "Techno  ⛓️",
+      "name_en": "Techno ⛓️"
+     },
+     {
+      "slug": "istanbul-fveeh",
+      "name_tr": "Istanbul",
+      "name_en": "Istanbul"
+     },
+     {
+      "slug": "sadece-bugecede-fhgv1",
+      "name_tr": "Sadece BUGECE'de",
+      "name_en": "Only on BUGECE"
+     },
+     {
+      "slug": "gunun-en-cok-satan-etkinlikleri-smugk",
+      "name_tr": "Günün En Çok Satan Etkinlikleri",
+      "name_en": "Best Sellers Today"
+     }
+    ],
+    "badges": [
+     {
+      "_id": "6894cb5cdef1484aecc22222",
+      "name": "↗ Şimdi Popüler",
+      "color": "#be4bdb",
+      "translations": [
+       {
+        "langcode": "tr",
+        "name": "↗ ŞİMDİ POPÜLER",
+        "desc": "ŞİMDİ POPÜLER"
+       },
+       {
+        "langcode": "en",
+        "name": "↗ TRENDING",
+        "desc": "↗ TRENDING"
+       }
+      ],
+      "textColor": "#ffffff"
+     }
+    ],
+    "show_price": true,
+    "starting_from": 1790,
+    "starting_from_format": "₺1.790"
+   },
+   {
+    "_id": "6a51150ac2f63a0019f23aa6",
+    "name": "INNELLEA w/HALLOWEEN NIGHT - GATHERING OF THE LOST SOULS",
+    "date": "2026-10-31T19:00:00.000Z",
+    "start_time": "2026-10-31T19:00:00.000Z",
+    "end_time": "2026-11-01T02:00:00.000Z",
+    "venue": {
+     "name": "Klein Phönix",
+     "slug": "klein-phonix"
+    },
+    "slug": "innellea-withhalloween-night-gathering-of-the-lost-souls-10-31-26--d0a72412",
+    "image": "https://cdn.bugece.co/6a9c750b-92ea-4d02-a3f1-c0ae545c7b47",
+    "music_categories": [
+     {
+      "name": "Techno",
+      "name_tr": "Techno@@techno-wt843dpohmre1d9d6vhbn",
+      "name_en": "Techno@@techno-wt843dpohmre1d9d6vhbn"
+     },
+     {
+      "name": "Melodic",
+      "name_tr": "Melodic@@melodic-6u6c3a45z1j9oon7n0kkr",
+      "name_en": "Melodic@@melodic-6u6c3a45z1j9oon7n0kkr"
+     },
+     {
+      "name": "Tech House",
+      "name_tr": "Tech House@@tech-house-0fl7sf60bz2ufuu45djeyfk",
+      "name_en": "Tech House@@tech-house-0fl7sf60bz2ufuu45djeyfk"
+     }
+    ],
+    "city": {
+     "name": "Istanbul"
+    },
+    "banner_image": "https://cdn.bugece.co/a6713ff7-db1d-48ae-a929-87f3dc07a7f2",
+    "popularity": 20030,
+    "_geo": {
+     "lat": 41.11887051028702,
+     "lng": 29.024402375651174
+    },
+    "sections": [
+     {
+      "slug": "simdi-satin-al-fh9dc",
+      "name_tr": "Şimdi Satın Al",
+      "name_en": "Buy Now"
+     },
+     {
+      "slug": "klein-phonix-j711e",
+      "name_tr": "Klein Phönix ",
+      "name_en": "Klein Phönix"
+     },
+     {
+      "slug": "top-10-on-bugece-0k6zl",
+      "name_tr": "TOP 10 on BUGECE",
+      "name_en": "TOP 10 on BUGECE"
+     },
+     {
+      "slug": "istanbul-fveeh",
+      "name_tr": "Istanbul",
+      "name_en": "Istanbul"
+     },
+     {
+      "slug": "sadece-bugecede-fhgv1",
+      "name_tr": "Sadece BUGECE'de",
+      "name_en": "Only on BUGECE"
+     },
+     {
+      "slug": "gunun-en-cok-satan-etkinlikleri-smugk",
+      "name_tr": "Günün En Çok Satan Etkinlikleri",
+      "name_en": "Best Sellers Today"
+     },
+     {
+      "slug": "cadilar-bayrami-3q84h",
+      "name_tr": "Cadılar Bayramı🐲",
+      "name_en": "Halloween🐲"
+     }
+    ],
+    "badges": [],
+    "show_price": true,
+    "starting_from": 1100,
+    "starting_from_format": "₺1.100"
+   }
+  ],
+  "facets": [
+   {
+    "name": "Techno",
+    "slug": "techno-wt843dpohmre1d9d6vhbn",
+    "count": 41
+   },
+   {
+    "name": "House",
+    "slug": "house-t9ifn0p8yfgooeh1kvy7",
+    "count": 38
+   },
+   {
+    "name": "Elektronik",
+    "slug": "electronic-8zyxf4baqjrmqcqdt9zkz",
+    "count": 23
+   },
+   {
+    "name": "Tech House",
+    "slug": "tech-house-0fl7sf60bz2ufuu45djeyfk",
+    "count": 20
+   },
+   {
+    "name": "Rock",
+    "slug": "rock-bbsak2fomegq1szkgczoeb",
+    "count": 18
+   },
+   {
+    "name": "Hard Techno",
+    "slug": "hard-techno-5qj6p2h7ej9aii4jkclnxa",
+    "count": 17
+   },
+   {
+    "name": "Melodic",
+    "slug": "melodic-6u6c3a45z1j9oon7n0kkr",
+    "count": 16
+   },
+   {
+    "name": "Minimal",
+    "slug": "minimal-bbjooms2nsh33wnlhmzbjc",
+    "count": 13
+   },
+   {
+    "name": "Pop",
+    "slug": "pop-s3ixgwwr0sa5mkcx1g7l33",
+    "count": 10
+   },
+   {
+    "name": "Hip-Hop I R&B",
+    "slug": "hip-hop-i-rb-2pxj3up6iog6gffr3r7cyh",
+    "count": 8
+   },
+   {
+    "name": "Türkçe",
+    "slug": "turkish-music-99c6uii13wq440qes9a9v7",
+    "count": 7
+   },
+   {
+    "name": "Classical Music",
+    "slug": "classical-music-dv5g6nbi6pexe5sd8jyhz",
+    "count": 7
+   },
+   {
+    "name": "Alternatif",
+    "slug": "alternative-m6g590qp8zohbib294hwcf",
+    "count": 7
+   },
+   {
+    "name": "Akustik",
+    "slug": "acoustic-60s7lwzij8yzu2b74xpjm",
+    "count": 7
+   },
+   {
+    "name": "Afro",
+    "slug": "afro-ai67sey72xcs0tcjn38hp",
+    "count": 5
+   },
+   {
+    "name": "Indie",
+    "slug": "indie-no2tf8mqkpn94g45fh8lnt",
+    "count": 4
+   },
+   {
+    "name": "Bounce",
+    "slug": "bounce-r3bkus4kr8kfwzwfkm21s",
+    "count": 4
+   },
+   {
+    "name": "Punk",
+    "slug": "punk-48ai955ktcsuz9d691psd",
+    "count": 3
+   },
+   {
+    "name": "Psychedelic",
+    "slug": "psychedelic-r0wqt4lonobg5wpl508po",
+    "count": 3
+   },
+   {
+    "name": "Hardgroove",
+    "slug": "hardgroove-5w9kaqzpwdk552shnre6",
+    "count": 3
+   },
+   {
+    "name": "Rap",
+    "slug": "rap-vydmk9jyfpph98uyub9hsf",
+    "count": 3
+   },
+   {
+    "name": "Jazz",
+    "slug": "jazz-wr3ekpa59ajqv748d2kmxo",
+    "count": 3
+   },
+   {
+    "name": "Trance",
+    "slug": "trance-m7uhqi83wuvzleg2rtpk",
+    "count": 2
+   },
+   {
+    "name": "Metal",
+    "slug": "metal-fsn3q2o36qtxpt9i8x2n7",
+    "count": 2
+   },
+   {
+    "name": "Indie Electronica",
+    "slug": "indie-electronica-evvb5io92f50hmqfiz8r2",
+    "count": 2
+   },
+   {
+    "name": "Folk",
+    "slug": "folk-gpync6bunkfrnva9myzmmj",
+    "count": 2
+   },
+   {
+    "name": "Disko | Funk",
+    "slug": "disco-or-funk-rm9bsm4i1wnobmxibf75g",
+    "count": 2
+   },
+   {
+    "name": "R&B",
+    "slug": "rb-wk0wnp2alai15kpttq0m4l",
+    "count": 1
+   },
+   {
+    "name": "Acid Techno",
+    "slug": "acid-techno-de37gvnqaktvb5mwzl36q8",
+    "count": 1
+   },
+   {
+    "name": "UK Garage",
+    "slug": "uk-garage-aneaz87keqsokgx4faagff",
+    "count": 1
+   },
+   {
+    "name": "Schranz Techno",
+    "slug": "schranz-techno-fe40ryjmltmxojbcxec4",
+    "count": 1
+   }
+  ],
+  "cityFacets": [],
+  "totalHits": 3,
+  "actualHits": 3,
+  "meta": "Etkinlikler"
+ },
+ "success": true,
+ "messages": [],
+ "status": "OK"
+}

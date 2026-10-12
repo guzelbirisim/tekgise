@@ -1,0 +1,213 @@
+{
+ "responseHeader": {
+  "status": 0,
+  "QTime": 0,
+  "params": {
+   "q": "*:*",
+   "start": "40",
+   "sort": "start asc",
+   "fq": "start:[2026-10-12T00:00:00Z TO 2029-12-31T23:59:59Z] AND type:event AND category:MUSIC",
+   "rows": "3",
+   "wt": "json"
+  }
+ },
+ "response": {
+  "numFound": 3,
+  "start": 40,
+  "numFoundExact": true,
+  "docs": [
+   {
+    "id": "5PA21",
+    "type": "event",
+    "name": [
+     "Chalet Garden Az Acılı"
+    ],
+    "name_ws": [
+     "Chalet Garden Az Acılı"
+    ],
+    "sname": "Chalet Garden Az Acılı",
+    "event": [
+     "Chalet Garden Az Acılı"
+    ],
+    "detail": [
+     "Chalet Garden Az Acılı"
+    ],
+    "EventSuggestion": "Chalet Garden Az Acılı",
+    "venuecode": "340OJ",
+    "venue": [
+     "Swissotel The Bosphorus"
+    ],
+    "svenue": "Swissotel The Bosphorus",
+    "city": [
+     "İstanbul"
+    ],
+    "start": "2026-10-15T16:30:00Z",
+    "end": "2026-10-29T16:30:00Z",
+    "status": "s01_onsale",
+    "citycount": "1",
+    "venuecount": "1",
+    "artist": [
+     "Az Acılı"
+    ],
+    "description": [
+     "<p>Tanıdık bir melodiyi duyar gibi, eski bir dostu görmüş gibi…</p>\r\n<p>Sözlerin aceleye gelmediği, müziğin kalpten çaldığı, herkesin az konuşup çok hissettiği o akşamlar…</p>\r\n<p>Az Acılı, tam da bu hissi yeniden yaşatmak için Chalet Garden’da!</p>\r\n<p>Müzik damardan, sohbet derinden, ortam tanıdık.</p>\r\n<p>Her yudumda geçmişe kısa bir yolculuk için kadehlerimiz her Perşembe Az Acılı’da kalkıyor!<br /><br /><strong>Menü</strong><br /><strong><br />Başlangıçlar</strong></p>\r\n<p class=\"default\">Şakşuka</p>\r\n<p class=\"default\">Yaprak Sarma</p>\r\n<p class=\"default\">Yaban Mantarlı ve türüflü humus</p>\r\n<p class=\"default\">Atom Borani</p>\r\n<p class=\"default\">Çiğ Köfte</p>\r\n<p class=\"default\">Levrek Marin</p>\r\n<p class=\"default\">Ezine Beyaz peynir, Kavun</p>\r\n<p class=\"default\">Tereyağlı Pide</p>\r\n<p class=\"default\"> </p>\r\n<p class=\"default\"><strong>Ara Sıcaklar </strong></p>\r\n<p>Paçanga böreği</p>\r\n<p>Ciğer</p>\r\n<p class=\"default\"><strong> </strong></p>\r\n<p class=\"default\"><strong>Ana Yemek </strong></p>\r\n<p>Lokum, Tavuk  Şiş , Adana</p>\r\n<p>Pilav, Tablacı salatası, Süzme yoğurt, Pide</p>\r\n<p> </p>\r\n<p class=\"default\"><strong>Tatlı </strong></p>\r\n<p>Türk Tatlı Tabağı</p>\r\n<p>Meyve tabağı</p>"
+    ],
+    "category": "MUSIC",
+    "subcategory": "other$MUSIC",
+    "region": "ISTANBUL",
+    "national": [
+     false
+    ],
+    "vote": [
+     0
+    ],
+    "image_url": "5PA21-nrmal.avif",
+    "link_url": "",
+    "liveevent": false,
+    "pdfinfo": [
+     ""
+    ],
+    "promoter": [
+     "000PA"
+    ],
+    "_version_": 1878859555076571100,
+    "_root_": "5PA21"
+   },
+   {
+    "id": "5DP74",
+    "type": "event",
+    "name": [
+     "Grup Abdal"
+    ],
+    "name_ws": [
+     "Grup Abdal"
+    ],
+    "sname": "Grup Abdal",
+    "event": [
+     "Grup Abdal"
+    ],
+    "detail": [
+     "Grup Abdal"
+    ],
+    "EventSuggestion": "Grup Abdal",
+    "venuecode": "580H4",
+    "venue": [
+     "Muhsin Yazıcıoğlu Kültür Merkezi"
+    ],
+    "svenue": "Muhsin Yazıcıoğlu Kültür Merkezi",
+    "city": [
+     "Sivas"
+    ],
+    "start": "2026-10-15T17:00:00Z",
+    "end": "2026-10-15T17:00:00Z",
+    "status": "s01_onsale",
+    "citycount": "1",
+    "venuecount": "1",
+    "artist": [
+     "Grup Abdal"
+    ],
+    "group": [
+     "Grup Abdal"
+    ],
+    "parent": [
+     "Grup Abdal"
+    ],
+    "description": [
+     "Grup Abdal, sizlerle!"
+    ],
+    "category": "MUSIC",
+    "subcategory": "turksanat_halkmuzik$MUSIC",
+    "region": "ANKARA",
+    "national": [
+     false
+    ],
+    "vote": [
+     0
+    ],
+    "image_url": "grupabdal_2025su.png",
+    "link_url": "",
+    "liveevent": false,
+    "pdfinfo": [
+     ""
+    ],
+    "promoter": [
+     "AIDPM"
+    ],
+    "_version_": 1878859554608906200,
+    "_root_": "5DP74"
+   },
+   {
+    "id": "50A44",
+    "type": "event",
+    "name": [
+     "DJ Bora Kaya - Geçmişten Günümüze 90lar 2000ler Türkçe Pop"
+    ],
+    "name_ws": [
+     "DJ Bora Kaya - Geçmişten Günümüze 90lar 2000ler Türkçe Pop"
+    ],
+    "sname": "DJ Bora Kaya - Geçmişten Günümüze 90lar 2000ler Türkçe Pop",
+    "event": [
+     "DJ Bora Kaya - Geçmişten Günümüze 90lar 2000ler Türkçe Pop",
+     "DJ Bora Kaya Geçmişten Günümüze 90lar 2000ler Türkçe Pop",
+     "Hayal Kahvesi Emaar",
+     "Hayal Kahvesi Emaar Konserleri"
+    ],
+    "detail": [
+     "DJ Bora Kaya - Geçmişten Günümüze 90lar 2000ler Türkçe Pop",
+     "DJ Bora Kaya Geçmişten Günümüze 90lar 2000ler Türkçe Pop",
+     "Hayal Kahvesi Emaar",
+     "Hayal Kahvesi Emaar Konserleri"
+    ],
+    "EventSuggestion": "DJ Bora Kaya - Geçmişten Günümüze 90lar 2000ler Türkçe Pop",
+    "venuecode": "340E9",
+    "venue": [
+     "Hayal Kahvesi Emaar "
+    ],
+    "svenue": "Hayal Kahvesi Emaar ",
+    "city": [
+     "İstanbul"
+    ],
+    "start": "2026-10-15T18:00:00Z",
+    "end": "2026-10-15T18:00:00Z",
+    "status": "s01_onsale",
+    "citycount": "1",
+    "venuecount": "1",
+    "artist": [
+     "",
+     "DJ Bora Kaya Geçmişten Günümüze 90lar 2000ler Türkçe Pop",
+     "Hayal Kahvesi Emaar",
+     "Hayal Kahvesi Emaar Konserleri"
+    ],
+    "group": [
+     "Hayal Kahvesi Emaar Konserleri"
+    ],
+    "parent": [
+     "Hayal Kahvesi Emaar Konserleri"
+    ],
+    "description": [
+     "DJ Bora Kaya - Geçmişten Günümüze 90lar 2000ler Türkçe Pop, Hayal Kahvesi Emaar sahnesinde sizlerle."
+    ],
+    "category": "MUSIC",
+    "subcategory": "pop$MUSIC",
+    "region": "ISTANBUL",
+    "national": [
+     false
+    ],
+    "vote": [
+     0
+    ],
+    "image_url": "50A43-bu26.avif",
+    "link_url": "",
+    "liveevent": false,
+    "pdfinfo": [
+     ""
+    ],
+    "promoter": [
+     "0000A"
+    ],
+    "_version_": 1878859554262876200,
+    "_root_": "50A44"
+   }
+  ]
+ }
+}

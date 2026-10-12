@@ -1,0 +1,82 @@
+// Profiles, saved events and the admin key. There are no accounts: a browser's cookie points at a profile,
+// and a profile's short code lets a second device point at the same one.
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
+import { groupKey } from './build.ts'
+import { db, tx } from './db.ts'
+
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' // no 0/O, 1/I/L
+const newCode = () => Array.from(randomBytes(8), b => ALPHABET[b % ALPHABET.length]).join('')
+const now = () => new Date().toISOString()
+
+export const newProfileId = () => randomUUID()
+
+export function ensureProfile(id: string): { id: string, code: string } {
+  const d = db()
+  const found = d.prepare('select id, code from profiles where id = ?').get(id) as { id: string, code: string } | undefined
+  if (found) return found
+  const code = newCode()
+  d.prepare('insert into profiles (id, code, created_at) values (?, ?, ?)').run(id, code, now())
+  return { id, code }
+}
+
+/**
+ * Point this device at the profile that owns `code`. What the device had saved moves across, so nothing is lost.
+ * Returns the profile id the cookie should now hold, or null when the code is unknown.
+ */
+export function linkDevice(currentId: string, code: string): string | null {
+  const d = db()
+  const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const target = d.prepare('select id from profiles where code = ?').get(clean) as { id: string } | undefined
+  if (!target) return null
+  if (target.id === currentId) return target.id
+  tx(() => {
+    d.prepare('update or ignore favorites set profile = ? where profile = ?').run(target.id, currentId)
+    d.prepare('delete from favorites where profile = ?').run(currentId)
+    for (const a of d.prepare('select id, query from alerts where device = ?').all(currentId) as { id: number, query: string }[]) {
+      const dup = d.prepare('select 1 from alerts where device = ? and query = ?').get(target.id, a.query)
+      if (dup) d.prepare('delete from alerts where id = ?').run(a.id)
+      else d.prepare('update alerts set device = ? where id = ?').run(target.id, a.id)
+    }
+    d.prepare('delete from profiles where id = ?').run(currentId)
+  })
+  return target.id
+}
+
+// --- Saved events --------------------------------------------------------------------------------
+
+/** The listing group an event id is built from; saved events are stored by it so they survive re-merges. */
+function anchorOf(eventId: string): string | null {
+  const rows = db().prepare('select distinct source, event_key, city, venue from listings where event_id = ?').all(eventId) as any[]
+  return rows.map(r => groupKey(r)).sort()[0] ?? null
+}
+
+export const savedIds = (profile: string) =>
+  (db().prepare('select f.event_id as id from favorites f join events e on e.id = f.event_id where f.profile = ? order by f.added_at desc').all(profile) as { id: string }[]).map(r => r.id)
+
+export function saveEvent(profile: string, eventId: string): boolean {
+  const key = anchorOf(eventId)
+  const title = (db().prepare('select title from events where id = ?').get(eventId) as any)?.title
+  if (!key || !title) return false
+  db().prepare('insert or replace into favorites (profile, gkey, event_id, title, added_at) values (?, ?, ?, ?, ?)').run(profile, key, eventId, title, now())
+  return true
+}
+
+export const unsaveEvent = (profile: string, eventId: string) => db().prepare('delete from favorites where profile = ? and event_id = ?').run(profile, eventId).changes > 0
+
+// --- Admin ---------------------------------------------------------------------------------------
+
+/** The key that unlocks corrections. Generated once and kept in the database; `pnpm ingest key` prints it. */
+export function adminKey(): string {
+  const d = db()
+  const found = (d.prepare(`select value from meta where key = 'admin_key'`).get() as any)?.value as string | undefined
+  if (found) return found
+  const key = randomBytes(18).toString('base64url')
+  d.prepare(`insert into meta (key, value) values ('admin_key', ?)`).run(key)
+  return key
+}
+
+export function isAdminKey(given: string | undefined | null): boolean {
+  if (!given) return false
+  const a = Buffer.from(given), b = Buffer.from(adminKey())
+  return a.length === b.length && timingSafeEqual(a, b)
+}

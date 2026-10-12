@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="tr-TR">
+<head>
+	<script async src="https://www.googletagmanager.com/gtag/js?id=G-PEP3ZT8LPB"></script>
+	<script>
+		window.dataLayer = window.dataLayer || [];
+		function gtag(){dataLayer.push(arguments);}
+		gtag('consent', 'default', {
+			'ad_user_data': 'denied',
+			'ad_personalization': 'denied',
+			'ad_storage': 'denied',
+			'analytics_storage': 'denied',
+			'personalization_storage': 'denied',
+			'functionality_storage': 'granted',
+			'security_storage': 'granted',
+			'wait_for_update': 500,
+		});
+		(function(w,d,s,l,i) {
+			w[l] = w[l] || [];
+			w[l].push({'gtm.start': new Date().getTime(), event:'gtm.js'});
+			var f = d.getElementsByTagName(s)[0], j = d.createElement(s), dl = l != 'dataLayer' ? '&l=' + l : '';
+			j.async = true;
+			j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl;
+			f.parentNode.insertBefore(j, f);
+		})(window,document,'script','dataLayer','GTM-TKN5KBD');
+		gtag('js', new Date());
+		gtag('config', 'G-PEP3ZT8LPB');
+		function checkConsent() {
+			var denyCount = localStorage.getItem("denyCount") || 0;
+			var consentChoice = localStorage.getItem('consentChoice');
+			if(consentChoice === 'granted') {
+				updateConsent();
+			} else if (consentChoice === 'denied') {
+				if (denyCount < 3) {
+					setTimeout(function() {
+						document.getElementById("cerezpolitikilaricontainer").style.display = "flex";
+					}, 45000);
+				}
+			} else {
+				document.getElementById("cerezpolitikilaricontainer").style.display = "flex";
+			}
+		}
+		function allConsentGranted() {
+			var consentDate = new Date().toLocaleString('tr-TR', { 
+				weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', 
+				hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short'
+			});
+			localStorage.setItem("consentDate", consentDate);
+			function generateUniqueId() {
+				return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+					var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
+					return v.toString(16);
+				});
+			}
+			var uniqueId = generateUniqueId();
+			localStorage.setItem("consentId", uniqueId);
+			localStorage.setItem("consentChoice", "granted");
+			updateConsent();
+			document.getElementById("cerezpolitikilaricontainer").style.display = "none";
+			if (window.location.href.includes("gizlilik-politikasi-ve-kisisel-veriler")) {
+				window.location.reload();
+			}
+		}
+		function consentDenied() {
+			var denyCount = localStorage.getItem("denyCount") || 0;
+			denyCount++;
+			localStorage.setItem("denyCount", denyCount);
+			localStorage.setItem("consentChoice", "denied");
+			document.getElementById("cerezpolitikilaricontainer").style.display = "none";
+			if (denyCount < 3) {
+				setTimeout(function() {
+					document.getElementById("cerezpolitikilaricontainer").style.display = "flex";
+				}, 45000);
+			}
+			if (window.location.href.includes("gizlilik-politikasi-ve-kisisel-veriler")) {
+				window.location.reload();
+			}
+		}
+		function updateConsent() {
+			gtag('consent', 'update', {
+				'ad_user_data': 'granted',
+				'ad_personalization': 'granted',
+				'ad_storage': 'granted',
+				'analytics_storage': 'granted',
+				'personalization_storage': 'granted',
+				'functionality_storage': 'granted',
+				'security_storage': 'granted'
+			});
+		}
+		window.onload = checkConsent;
+	</script>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+	<meta http-equiv="X-UA-Compatible" content="IE=edge">
+	<meta name="color-scheme" content="light only">
+	<link rel="icon" href="https://www.biletimgo.com/favicon.ico" type="image/x-icon">
+		<link rel="alternate" href="https://www.biletimgo.com/etkinlik/haydaa-mehmet-mayda-32524" hreflang="tr-TR"/>
+	<title>Haydaa Mehmet Mayda – Biletler ve Detaylar</title>
+	<meta name="description" content="Haydaa Mehmet Mayda etkinlik bilgileri ve biletler burada! İstanbul, 12 Ekim 2026 Pazartesi, Efsahne Beyoğlu, bilet fiyatları biletimGO'da.">
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Open+Sans:300,400,600,700&display=swap">
+	<link rel="stylesheet" href="https://www.biletimgo.com/css/bootstrap.min.css">
+	<link rel="stylesheet" href="https://www.biletimgo.com/css/bootstrap-select.min.css">
+	<link rel="stylesheet" href="https://www.biletimgo.com/css/bootstrap-slider.min.css">
+	<link rel="stylesheet" href="https://www.biletimgo.com/css/jquery.scrolling-tabs.min.css">
+	<link rel="stylesheet" href="https://www.biletimgo.com/css/bootstrap-checkbox.css">
+	<link rel="stylesheet" href="https://www.biletimgo.com/css/flexslider.css">
+	<link rel="stylesheet" href="https://www.biletimgo.com/css/featherlight.min.css">
+	<link rel="stylesheet" href="https://www.biletimgo.com/css/bootstrap.offcanvas.min.css">
+	<link rel="stylesheet" href="https://www.biletimgo.com/css/core.css">
+		<link rel="stylesheet" href="https://www.biletimgo.com/css/style.css?v=2" >
+	<link rel="stylesheet" href="https://www.biletimgo.com/css/responsive.css?v=34">
+	<script src="https://www.biletimgo.com/js/sweetalert.js"></script>
+	<script src="https://www.biletimgo.com/js/fawesome.js"></script>
+			<meta property="og:type" content="website">
+		<meta property="og:title" content="Haydaa Mehmet Mayda – Biletler ve Detaylar">
+		<meta property="og:description" content="Haydaa Mehmet Mayda etkinlik bilgileri ve biletler burada! İstanbul, 12 Ekim 2026 Pazartesi, Efsahne Beyoğlu, bilet fiyatları biletimGO'da.">
+		<meta property="og:url" content="https://www.biletimgo.com/etkinlik/haydaa-mehmet-mayda-32524">
+		<meta property="og:image" content="https://www.biletimgo.com/images/haydaa-mehmet-mayda-1791807418.jpeg">
+		<meta name="twitter:card" content="summary_large_image">
+		<meta name="twitter:site" content="@biletimgo">
+		<meta property="twitter:domain" content="biletimgo.com">
+		<meta property="twitter:url" content="https://www.biletimgo.com/etkinlik/haydaa-mehmet-mayda-32524">
+		<meta name="twitter:title" content="Haydaa Mehmet Mayda – Biletler ve Detaylar">
+		<meta name="twitter:description" content="Haydaa Mehmet Mayda etkinlik bilgileri ve biletler burada! İstanbul, 12 Ekim 2026 Pazartesi, Efsahne Beyoğlu, bilet fiyatları biletimGO'da.">
+		<meta name="twitter:image" content="https://www.biletimgo.com/images/haydaa-mehmet-mayda-1791807418.jpeg">
+		<link href="https://www.biletimgo.com/material/material-components.css" rel="stylesheet">
+		<script src="https://www.biletimgo.com/material/material-components.js"></script>
+		<link rel="canonical" href="https://www.biletimgo.com/etkinlik/haydaa-mehmet-mayda-32524"/>
+					<script type="application/ld+json">
+				{
+					"@context": "https://schema.org",
+					"@type": "Event",
+					"name": "Haydaa Mehmet Mayda",
+					"startDate": "2026-10-12T19:00:00+03:00",
+					"endDate": "2026-10-12T20:00:00+03:00",
+					"eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+					"eventStatus": "https://schema.org/EventScheduled",
+					"location": {
+						"@type": "Place",
+						"name": "Efsahne Beyoğlu",
+						"address": {
+							"@type": "PostalAddress",
+							"streetAddress": "Kuloğlu Mahallesi İstiklâl Caddesi Sadri Alışık Sokak No: 24 Kat: 3 - Beyoğlu / İstanbul",
+							"addressLocality": "İstanbul",
+							"addressCountry": "TR"
+						}
+					},
+					"image": [
+						"https://www.biletimgo.com/images/haydaa-mehmet-mayda-1791807418.jpeg"
+					],
+					"description": "Haydaa Mehmet Mayda etkinlik bilgileri ve biletler burada! İstanbul, 12 Ekim 2026 Pazartesi, Efsahne Beyoğlu, bilet fiyatları biletimGO&#039;da.",
+					"organizer": {
+						"@type": "Organization",
+						"name": "Efsahne Beyoğlu Komedi Kulübü",
+						"url": "https://www.biletimgo.com/organizator/efsahne-beyoglu-komedi-kulubu-1471"
+					},
+					"offers": {
+						"@type": "Offer",
+						"url": "https://www.biletimgo.com/etkinlik/haydaa-mehmet-mayda-32524"
+					}
+				}
+			</script>
+				<meta name="apple-itunes-app" content="app-id=6475042324">
+	<meta name="google-play-app" content="app-id=com.girmas.biletimgo">
+	<style type="text/css">
+		#cerezpolitikilaricontainer {
+			display: none;
+			z-index: 10000;
+			justify-content: center;
+			align-items: center;
+			width: 100%;
+			position: fixed;
+			top: 0;
+			bottom: 0;
+			right: 0;
+			bottom: 0;
+			background: #0000009c;
+		}
+		#cerezpolitikilarikutu {
+			display: block;
+			width: 450px;
+			border-radius: 5px;
+			background: #fff;
+			color: #000;
+			overflow: hidden;
+		}
+		.cerezkutubaslik {
+			display: flex;
+			justify-content: center;
+			align-items: center;
+			background: #fff;
+			width: 100%;
+			border: 1px solid #c9c9c9;
+		}
+		.cerezkutubaslik div {
+			display: block;
+			width: 100%;
+			color: #000;
+			font-size: 20px;
+			padding: 10px 15px 10px 15px;
+			font-family: system-ui;
+		}
+		.cerezkutuicerik {
+			font-family: system-ui;
+			padding: 15px;
+			font-size: 14px;
+			line-height: 1.5;
+		}
+		.cerezkutubutonlar {
+			display: flex;
+			justify-content: space-evenly;
+			align-items: center;
+		}
+		.cerezbtnlar {
+			padding: 13px 50px;
+			font-size: 14px;
+			max-width: max-content;
+			color: #fff;
+			border-radius: 30px;
+			text-decoration: none;
+		}
+		#cerezlerireddet:hover {
+			background: #000!important;
+			color: #fff!important;
+		}
+		#consentButton:hover {
+			background: #fff!important;
+			color: #ff6600;
+		}
+		.cerebitis {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			width: 100%;
+			font-size: 9px;
+		}
+		.cerebitis img {
+			width: 90px;
+			margin-left: 7px;
+		}
+		.cerebitis div {
+			display: flex;
+			justify-content: right;
+			align-items: center;
+			padding: 15px;
+		}
+		.cerebitis span {
+			margin-left: 15px;
+			color: #636363;
+			font-family: system-ui;
+			font-size: 13px;
+		}
+		@media screen and (max-width: 500px) {
+			#cerezpolitikilarikutu {
+				width: 90%;
+			}
+			.cerezkutubutonlar {
+				display: block;
+				padding: 0px 20px;
+			}
+			.cerezbtnlar {
+				display: inline-block;
+				width: 100%;
+				max-width: -webkit-fill-available;
+				text-align: center;
+			}
+			.cerezbtnlar:last-child {
+				margin-top: 15px;
+			}
+		}
+	</style>
+
+	<script>
+		!function(f,b,e,v,n,t,s)
+		{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+		n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+		if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+		n.queue=[];t=b.createElement(e);t.async=!0;
+		t.src=v;s=b.getElementsByTagName(e)[0];
+		s.parentNode.insertBefore(t,s)}(window, document,'script',
+			'https://connect.facebook.net/en_US/fbevents.js');
+		fbq('init', '1422859348772157');
+		fbq('track', 'PageView');
+	</script>
+	<noscript>
+		<img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1422859348772157&ev=PageView&noscript=1"/>
+	</noscript>
+
+</head>
+<body>
+	<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-TKN5KBD" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+	<div id="cerezpolitikilaricontainer">
+		<div id="cerezpolitikilarikutu">
+			<div class="cerezkutubaslik">
+				<div>Gizlilik ve Çerez Tercihleri</div>
+			</div>
+			<div class="cerezkutuicerik">
+				Ziyaretçileri tanımak ve kullanıcı deneyimlerini geliştirmek için çerezler ve benzer teknolojileri kullanıyoruz. Bunları ayrıca reklam kampanyasının etkinliğini ölçmek, reklamları hedeflemek ve site trafiğini analiz etmek için de kullanırız.<br><br>“Kabul Et” seçeneğine tıklayarak verilerinizin güvenle işlenmesine izin vermiş olursunuz. İzin tercihlerinizi her zaman <a target="_blank" href="https://www.biletimgo.com/gizlilik-politikasi-ve-kisisel-veriler">Gizlilik ve Çerez Politikası</a> sayfamızı ziyaret ederek değiştirebilirsiniz.
+			</div>
+			<div class="cerezkutubutonlar">
+				<a class="cerezbtnlar" id="cerezlerireddet" onclick="consentDenied(); return false;" style="background: #fff; color: #000; border: 1px solid #000;" href="javascript:void(0);">Reddet</a>
+				<a class="cerezbtnlar" id="consentButton" onclick="allConsentGranted(); return false;" style="background: #ff6600; border: 1px solid #ff6600;" href="javascript:void(0);">Kabul Et</a>
+			</div>
+			<div class="cerebitis">
+				<span>Gizliliğinize Değer Veriyoruz</span>
+				<div>Powered by <img src="https://www.biletimgo.com/images/logot.png"></div>
+			</div>
+		</div>
+	</div>
+	<header  id="masthead" class="site-header ">
+		<div class="top-header top-header-bg">
+			<div class="container">
+				<div class="row">
+					<div class="top-left">
+						<ul>
+							<li>
+								<a class="headerislem" href="tel:02164699393">
+									<i class="fas fa-phone"></i> 0 (216) 469 93 93
+								</a>
+							</li>
+							<li>
+								<a class="headerislem" href="/cdn-cgi/l/email-protection#234e46514b42414263414a4f46574a4e444c0d404c4e"> 
+									<i class="fas fa-envelope"></i> <span class="__cf_email__" data-cfemail="711c1403191013103113181d1405181c161e5f121e1c">[email&#160;protected]</span>
+								</a>
+							</li>
+						</ul>
+					</div>
+					<div class="top-right">
+						<ul>
+							<li>
+								<a target="_blank" class="headergirisislem" href="https://www.biletimgo.com/biletimgo-panel"><i class="fa fa-sign-in"></i> Organizatör Giriş</a>
+							</li>
+							<li>
+								<a class="headergirisislem" href="https://www.biletimgo.com/biletini-yonet"><i class="fa-solid fa-plus"></i> Etkinlik Ekle</a>
+							</li>
+						</ul>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="main-header main-header-bg">
+			<div class="container">
+				<div class="row">
+					<div class="site-branding col-md-3">
+						<h1 class="site-title">
+							<a href="/">
+								<img src="https://www.biletimgo.com/images/logo.png" alt="biletimGO">
+							</a>
+						</h1>
+					</div>
+					<div class="col-md-9">
+						<nav id="site-navigation" class="navbar">
+							<div class="navbar-header">
+								<button type="button" class="navbar-toggle offcanvas-toggle pull-right" data-toggle="offcanvas" data-target="#js-bootstrap-offcanvas">
+									<span class="icon-bar"></span>
+									<span class="icon-bar"></span>
+									<span class="icon-bar"></span>
+								</button>
+							</div>
+							<div class="navbar-offcanvas navbar-offcanvas-touch navbar-offcanvas-right" id="js-bootstrap-offcanvas">
+								<button type="button" class="offcanvas-toggle closecanvas" data-toggle="offcanvas" data-target="#js-bootstrap-offcanvas">
+									<i class="fas fa-times fa-2x"></i>
+								</button>
+								<ul class="nav navbar-nav navbar-right">
+									<li class="navtellogo menuitems2">
+										<a href="/" style="background-color: #242424!important; border-radius: unset; margin-top:0px; margin-bottom:0px; padding:0px;">
+											<img src="https://www.biletimgo.com/images/logo.png" alt="biletimGO Logo">
+										</a>
+									</li>
+									<li class="menuitems2"><a href="https://www.biletimgo.com/etkinlik-ara">Etkinlik Ara</a></li>
+									<li class="menuitems2"><a href="https://www.biletimgo.com/sehir-etkinlikleri">Şehir Etkinlikleri</a></li>
+									<li class="menuitems2"><a href="https://www.biletimgo.com/etkinlik-takvimi">Etkinlik Takvimi</a></li>
+									<li class="menuitems2"><a href="https://www.biletimgo.com/kampanyalar">Kampanyalar</a></li>
+									<div style="width: 100%; margin-top:25px; text-align:center;" class="navtellogo">
+										<span style="display: block; font-family: system-ui; font-weight: 600; width: 100%; color: #fff; font-size:16px; border-bottom: 1px solid #ffffff4f; padding-bottom: 15px;">biletimGO Organizatör</span>
+										<a style="color: #a19f9f; font-size:16px; display:block; width:100%; padding-top:10px; padding-bottom:10px; margin-bottom:10px; margin-top:10px;" target="_blank" href="https://www.biletimgo.com/biletimgo-panel"><i class="fa-solid fa-right-to-bracket"></i> Organizatör Giriş</a>
+										<a style="color: #a19f9f; font-size:16px; display:block; width:100%; padding-top:10px; padding-bottom:10px;" href="https://www.biletimgo.com/biletini-yonet"><i class="fa-solid fa-plus"></i> Etkinlik Ekle</a>
+									</div>
+								</ul>
+							</div>
+						</nav>
+					</div>
+				</div>
+			</div>
+		</div>
+	</header><style type="text/css">
+	#oturmaduzenigoster {
+		position: absolute; 
+		bottom: 0; 
+		left: 50%; 
+		margin-left: -70px; 
+		display: block; 
+		width: 140px; 
+		height: 40px; 
+		cursor: pointer; 
+		color: #fff; 
+		background-color: #ff6600; 
+		border-top-left-radius: 5px; 
+		border-top-right-radius: 5px; 
+		text-align:center; 
+		line-height:40px; 
+		font-size:14px;
+	}
+	#editor ul, #editor li, #editor ol {
+		padding: revert-layer;
+	}
+	#editor ul, #editor ol {
+		margin-top: 10px!important;
+		margin-bottom: 10px!important;
+	}
+	#editor p {
+		margin-top: 10px!important;
+		margin-bottom: 10px!important;
+	}
+	#editor blockquote {
+		margin-top: 10px!important;
+		margin-bottom: 10px!important;
+	}
+	#editor h3 {
+		margin-top: 15px!important;
+		margin-bottom: 15px!important;
+	}
+	#editor table {
+		margin-bottom: 0px!important;
+	}
+	#editor a {
+		color: #1e9ff2!important;
+	}
+	#editor a:hover {
+		color: #3a44e1!important;
+	}
+	#editor ul {
+		list-style: disc;
+	}
+	#editor ul li {
+		margin-bottom: 5px;
+	}
+	#editor ol {
+		list-style: decimal;
+	}
+	#editor ol li {
+		margin-bottom: 5px;
+	}
+	#editor figure {
+		margin-top: 15px!important;
+		margin-bottom: 15px!important;
+	}
+	#editor table th {
+		background: rgba(0,0,0,.05);
+		font-weight: 700;
+	}
+	@font-face {
+		font-family: 'Material Icons';
+		font-style: normal;
+		font-weight: 400;
+		src: url(https://fonts.gstatic.com/s/materialicons/v140/flUhRq6tzZclQEJ-Vdg-IuiaDsNc.woff2) format('woff2');
+	}
+	.mdc-text-field {
+		width: 100%;
+	}
+	.material-icons {
+		font-family: 'Material Icons';
+		font-weight: normal;
+		font-style: normal;
+		font-size: 24px;
+		line-height: 1;
+		letter-spacing: normal;
+		text-transform: none;
+		display: inline-block;
+		white-space: nowrap;
+		word-wrap: normal;
+		direction: ltr;
+		-webkit-font-feature-settings: 'liga';
+		-webkit-font-smoothing: antialiased;
+	}
+	.mdc-text-field--outlined.mdc-text-field--with-leading-icon {
+		padding-left: 14px!important;
+	}
+	.mdc-text-field .mdc-text-field__input {
+		caret-color: #ff6600!important;
+	}
+	.character-counter {
+		color: rgba(0, 0, 0, 0.6);
+		font-size: 14px;
+		position: absolute;
+		right: 7px;
+		bottom: 3px;
+	}
+	.mdc-text-field__input {
+		margin-left: 10px;
+	}
+	.mdc-text-field__affix--prefix {
+		margin-left: 10px;
+		margin-right: -5px;
+	}
+	.mdc-typography--subtitle {
+		font-size: 14px!important;
+		margin-bottom: 5px!important;
+	}
+	.mesajarea {
+		padding: 5px!important;
+		margin: 10px!important;
+	}
+	.geribildirim {
+		position: absolute;
+		bottom: 0;
+		right: 0;
+		display: block;
+		color: #fff;
+		padding: 3px 10px;
+		position: absolute;
+		bottom: 15px;
+		right: 15px;
+		font-size: 15px;
+		text-transform: capitalize;
+		background: #b3b3b3;
+		border: 1px solid #b3b3b3;
+		border-radius: 50px;
+		text-align: center;
+		font-family: "Montserrat-Regular";
+	}
+	.geribildirim:hover {
+		background: #ff6600;
+		border: 1px solid #ff6600;
+		color: #fff;
+	}
+</style>
+<section class="section-event-single-featured-header" style="background: url('../images/standup-banner2-LJLL1I.png'); background-size: cover; background-repeat: no-repeat; background-position: center;">
+	<div class="container">
+		<div class="section-content">
+			<h1 style="position:relative; text-shadow: 0px 0px 5px #fff;">
+				Haydaa Mehmet Mayda			</h1>
+			<span class="section-separator2"></span>
+			<p>
+				<span class="etkinlikyertarih">
+					<i class="fas fa-map-marker-alt"></i> Efsahne Beyoğlu				</span>
+				<span class="etkinlikyertarih">
+					<i class="fa fa-calendar"></i> 12 Ekim Pazartesi				</span>
+							</p>
+							<div class="gerisayimkutu">
+					<div class="gerisayimkutuici">
+						<span class="gerisayimsayac" id="kalangun">0</span>
+						<span class="gerisayimyazi">Gün</span>
+					</div>
+					<div class="gerisayimkutuici">
+						<span class="gerisayimsayac" id="kalansaat">00</span>
+						<span class="gerisayimyazi">Saat</span>
+					</div>
+					<div class="gerisayimkutuici">
+						<span class="gerisayimsayac" id="kalandakika">13</span>
+						<span class="gerisayimyazi">Dakika</span>
+					</div>
+					<div class="gerisayimkutuici">
+						<span class="gerisayimsayac" id="kalansaniye">20</span>
+						<span class="gerisayimyazi">Saniye</span>
+					</div>
+				</div>
+						</div>
+	</div>
+	</section>
+	<section class="section-event-single-header biletgosterim">
+		<div class="container" style="margin-bottom: 0px;">
+									<div class="row biletkutu">
+							<div class="col-sm-12 col-md-12">
+								Tek Kişilik Bilet									<div class="fiyatbilgikutu">
+										<span class="biletfiyaty">
+											Bilet Fiyatı										</span>
+										<span class="biletfiyatg">
+											200,00 <i class="fa fa-try"></i>
+										</span>
+																					<a rel="nofollow" class="satinalbuton" href="https://www.biletimgo.com/bilet-detay-haydaa-mehmet-mayda-72946">Satın Al</a>
+																				</div>
+																</div>
+						</div>
+												<div class="row biletkutu">
+							<div class="col-sm-12 col-md-12">
+								Çift Kişilik Bilet									<div class="fiyatbilgikutu">
+										<span class="biletfiyaty">
+											Bilet Fiyatı										</span>
+										<span class="biletfiyatg">
+											300,00 <i class="fa fa-try"></i>
+										</span>
+																					<a rel="nofollow" class="satinalbuton" href="https://www.biletimgo.com/bilet-detay-haydaa-mehmet-mayda-72955">Satın Al</a>
+																				</div>
+																</div>
+						</div>
+										<div id="tumbiletlerigosterkutu" style="display: none; width: 100%; align-items: center; justify-content: center;">
+					<a id="tumbiletlerigoster" style="display: block; font-family: 'Montserrat-Regular'; border-radius: 5px; padding: 12px 18px; background-color: #ff6600; color: #fff; margin-top:20px; margin-bottom:10px; font-size: 15px;" href="#">Tüm Biletleri Göster</a>
+				</div>
+						</div>
+	</section>
+	<section class="section-event-single-content">
+	<div class="container">
+		<div class="row">
+			<div class="col-sm-12 col-md-8">
+				<img class="cardimagelogo" src="../../images/haydaa-mehmet-mayda-1791807418.jpeg" class="card-img-top" alt="Haydaa Mehmet Mayda">
+				<div class="card" style="border: 1px solid #75757547;">
+					<div class="card-header" style="border-top-left-radius: 5px; border-top-right-radius: 5px; border-left: 3px solid #4e4e4e;">
+						<h2 style="letter-spacing: 0.1em;">Etkinlik Detay</h2>
+					</div>
+					<div class="card-body" style="overflow: hidden;">
+						<div id="editor">
+							<p><i>"Haydaa! Mehmet Mayda'nın Efsahne Beyoğlu Sahne'de sergileyeceği tek kişilik stand-up gösterisi için hazır mısınız? Kahkaha dolu bir geceye davetlisiniz! Mehmet Mayda, keskin zekası ve mizahi bakış açısıyla sizi gündelik hayatın komik yanlarına götürecek. Beyoğlu'nun kalbinde, unutulmaz bir deneyim yaşamak istiyorsanız, bu gösteriyi kaçırmayın! Biletlerinizi tükenmeden hemen alın ve bu özel gecenin bir parçası olun. Eğlencenin doruklarına çıkmaya hazırlanın; çünkü bu gece, unutulmaz anılarla dolu olacak! Biletlerinizi satış noktalarımızdan veya çevrimiçi platformlardan temin edebilirsiniz. Gülmeye hazır olun!"</i></p>						</div>
+											</div>
+				</div>
+									<div class="card" style="border: 1px solid #75757547;">
+						<div class="card-header" style="border-top-left-radius: 5px; border-top-right-radius: 5px; border-left: 3px solid #4e4e4e;">
+							<h2 style="letter-spacing: 0.1em;">Etkinlik Kuralları</h2>
+						</div>
+						<div class="card-body">
+															<div style="display: block; width: 100%; margin-top: 20px;">
+									<p>
+										<i class="fa-solid fa-circle-arrow-right renkgo"></i> Satın alınan biletlerde iptal, iade ve değişiklik yapılmamaktadır.
+									</p>
+								</div>
+														</div>
+					</div>
+									<div class="card" style="border: 1px solid #75757547;">
+					<div class="card-header" style="height: auto; border-top-left-radius: 5px; border-top-right-radius: 5px; border-left: 3px solid #4e4e4e;">
+						<h2 style="letter-spacing: 0.1em;">Etkinlik Koşulları ve Sorumluluk Bilgisi</h2>
+					</div>
+					<div class="card-body" style="position: relative;">
+						<p>
+							<i class="fa-solid fa-circle-arrow-right renkgo"></i> Bu sayfada yer alan tüm ticari markaların isim hakları, ilgili ticari sahiplerine aittir.
+						</p>
+						<p>
+							<i class="fa-solid fa-circle-arrow-right renkgo"></i> Bu etkinlik sayfasında yer alan görseller, metinler ve diğer materyaller, etkinlik organizatörü tarafından sağlanmakta olup; materyallerin doğruluğu ve yasal uygunluğu konusunda biletimGO herhangi bir sorumluluk kabul etmez.
+						</p>
+						<p>
+							<i class="fa-solid fa-circle-arrow-right renkgo"></i> İncelediğiniz etkinliğin tüm detayları organizatör tarafından belirlenmektedir. Etkinlik tarih, saat, mekan, içerik değişiklikleri ve iptaller, organizatörün sorumluluğundadır.
+						</p>
+						<p>
+							<i class="fa-solid fa-circle-arrow-right renkgo"></i> Etkinliğin taahhüt edildiği gibi gerçekleşmesi, etkinlik içeriği veya kalitesi konusunda biletimGO’nun herhangi bir sorumluluğu bulunmamaktadır.
+						</p>
+						<p>
+							<i class="fa-solid fa-circle-arrow-right renkgo"></i> Uyuşmazlıkların iyi niyet çerçevesinde çözümü amacıyla “Geri Bildirim Ver” bölümü üzerinden biletimGO ile iletişime geçebilirsiniz.
+						</p>
+						<a class="geribildirim" href="/cdn-cgi/l/email-protection#e8858d9a80898a89a88a81848d9c81858f87c68b8785">Geri Bildirim Ver</a>
+					</div>
+				</div>
+			</div>
+			<div class="col-sm-12 col-md-4">
+				<div class="card" style="border: 1px solid #75757547;">
+					<div class="card-header" style="border-top-left-radius: 5px; border-top-right-radius: 5px; border-left: 3px solid #4e4e4e;">
+						<h2 style="letter-spacing: 0.1em;">Etkinlik Bilgileri</h2>
+					</div>
+					<div class="card-body" style="margin-top:-15px;">
+						<div class="bilgikutu altcizgi">
+							<span class="ikonkutu">
+								<i class="far fa-calendar-check fa-2x renkgo"></i>
+							</span>
+							<span class="yaziboyut">
+								<span class="etkilikbilgibaslik">Başlangıç</span>
+								Ekim 12, 2026 19:00							</span>
+						</div>
+						<div class="bilgikutu altcizgi">
+							<span class="ikonkutu">
+								<i class="far fa-calendar-times fa-2x renkgo"></i>
+							</span>
+							<span class="yaziboyut">
+								<span class="etkilikbilgibaslik">Bitiş</span>
+								Ekim 12, 2026 20:00							</span>
+						</div>
+						<div class="bilgikutu altcizgi">
+							<span class="ikonkutu">
+								<i class="far fa-user fa-2x renkgo"></i>
+							</span>
+							<span class="yaziboyut">
+								<span class="etkilikbilgibaslik">Organizatör</span>
+								<a href="../../organizator/efsahne-beyoglu-komedi-kulubu-1471">Efsahne Beyoğlu Komedi Kulübü</a>
+							</span>
+						</div>
+						<div class="bilgikutu altcizgi">
+							<span class="ikonkutu">
+								<i class="far fa-folder-open fa-2x renkgo"></i>
+							</span>
+							<span class="yaziboyut">
+								<span class="etkilikbilgibaslik">Kategori</span>
+								Stand-Up							</span>
+						</div>
+						<div class="bilgikutu altcizgi" style="padding-top:15px; padding-bottom:15px;">
+							<span class="ikonkutu">
+								<i style="margin-left: 5px;" class="fas fa-map-marker-alt fa-2x renkgo"></i>
+							</span>
+							<span class="yaziboyut">
+								<span class="etkilikbilgibaslik">
+																			<a href="../../mekan/efsahne-beyoglu-137">Efsahne Beyoğlu</a>
+																		</span>
+								Kuloğlu Mahallesi İstiklâl Caddesi Sadri Alışık Sokak No: 24 Kat: 3 - Beyoğlu / İstanbul							</span>
+						</div>
+													<div class="bilgikutu" style="padding-top:15px;">
+								<span class="ikonkutu">
+									<i class="fas fa-share-alt fa-2x renkgo"></i>
+								</span>
+								<span class="yaziboyut">
+									<span class="etkilikbilgibaslik" style="margin-bottom:10px;">Etkinlik Sayfaları</span>
+																			<a class="sosyalmedyaicons instagramcolor" href="https://www.instagram.com/efsahnebeyoglu/" target="_blank" rel="nofollow"><i class="fa fa-instagram"></i></a>
+																		</span>
+							</div>
+												</div>
+				</div>
+							</div>
+			<div class="col-sm-12 col-md-8">
+				<div class="card" style="border: 1px solid #75757547;">
+					<div class="card-header" style="border-top-left-radius: 5px; border-top-right-radius: 5px; border-left: 3px solid #4e4e4e;">
+						<h2 style="letter-spacing: 0.1em;">Yorumlar</h2>
+					</div>
+					<div style="display: block; width: 100%; padding: 20px;">
+						<div id="yorumadsoyad" style="margin-bottom: 20px;" class="mdc-text-field text-field mdc-text-field--outlined mdc-text-field--with-leading-icon">
+							<i class="material-icons mdc-text-field__icon">person</i>
+							<input id="yorumadsoyadinput" type="text" class="mdc-text-field__input adsoyad form-control">
+							<div class="mdc-notched-outline mdc-notched-outline--upgraded">
+								<div class="mdc-notched-outline__leading"></div>
+								<div class="mdc-notched-outline__notch">
+									<label class="mdc-floating-label">Ad - Soyad</label>
+								</div>
+								<div class="mdc-notched-outline__trailing"></div>
+							</div>
+						</div>
+						<div id="yorumeposta" style="margin-bottom: 20px;" class="mdc-text-field text-field mdc-text-field--outlined mdc-text-field--with-leading-icon">
+							<i class="material-icons mdc-text-field__icon">mail</i>
+							<input id="yorumepostainput" type="text" class="mdc-text-field__input eposta form-control">
+							<div class="mdc-notched-outline mdc-notched-outline--upgraded">
+								<div class="mdc-notched-outline__leading"></div>
+								<div class="mdc-notched-outline__notch">
+									<label class="mdc-floating-label">E-Posta</label>
+								</div>
+								<div class="mdc-notched-outline__trailing"></div>
+							</div>
+						</div>
+						<label id="yorummesajiniz" style="margin-bottom: 20px; width: 100%;" class="mdc-text-field mdc-text-field--outlined mdc-text-field--textarea">
+							<span class="mdc-notched-outline">
+								<span class="mdc-notched-outline__leading"></span>
+								<div class="mdc-notched-outline__notch">
+									<label class="mdc-floating-label">Yorumunuz</label>
+								</div>
+								<span class="mdc-notched-outline__trailing"></span>
+							</span>
+							<span class="mdc-text-field__resizer">
+								<textarea id="yorummesajinizinput" class="mdc-text-field__input mesajarea" rows="5" aria-label="Label"></textarea>
+							</span>
+						</label>
+						<button data-etkinlik="32524" id="yorumgonder" class="orgmesajgonder">Gönder</button>
+						<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script type="text/javascript">
+							const yorumadsoyad = new mdc.textField.MDCTextField(document.querySelector('#yorumadsoyad'));
+							const yorumeposta = new mdc.textField.MDCTextField(document.querySelector('#yorumeposta'));
+							const yorummesajiniz = new mdc.textField.MDCTextField(document.querySelector('#yorummesajiniz'));
+						</script>
+					</div>
+				</div>
+							</div>
+		</div>
+	</div>
+</section>
+<footer  id="colophon" class="site-footer">
+	<div class="top-footer">
+		<div class="container">
+			<div class="row">
+				<div class="col-md-8">
+					<a href="/"><img src="https://www.biletimgo.com/images/logot.png" alt="biletimGO"></a>
+				</div>
+				<div class="col-md-4">
+					<p>&copy; biletimGO. Tüm hakları saklıdır.</p>
+				</div>
+			</div>
+		</div>
+	</div>
+	<div class="main-footer">
+		<div class="container">
+			<div class="row">
+				<div class="footer-1 col-md-9">
+					<div class="about clearfix">
+						<h3>biletimGO</h3>
+						<ul>
+							<li class="footeritems"><a href="https://www.biletimgo.com/etkinlik-arsivi">Etkinlik Arşivi</a></li>
+							<li class="footeritems"><a href="https://www.biletimgo.com/biz-kimiz">Biz Kimiz</a></li>
+							<li class="footeritems"><a href="https://www.biletimgo.com/biletimgo-logo">Logolarımız</a></li>
+							<li class="footeritems"><a href="https://www.biletimgo.com/organizatorler">Organizatörler</a></li>
+							<li class="footeritems"><a href="https://www.biletimgo.com/mekanlar">Mekanlar</a></li>
+							<li class="footeritems"><a href="https://www.biletimgo.com/bize-ulasin">Bize Ulaşın</a></li>
+						</ul>
+					</div>
+					<div class="support clearfix">
+						<h3>KATEGORİLER</h3>
+						<ul>
+							<li class="footeritems"><a href="https://www.biletimgo.com/etkinlik-ara">Etkinlik Ara</a></li>
+							<li class="footeritems"><a href="https://www.biletimgo.com/sehir-etkinlikleri">Şehir Etkinlikleri</a></li>
+							<li class="footeritems"><a href="https://www.biletimgo.com/etkinlik-takvimi">Etkinlik Takvimi</a></li>
+							<li class="footeritems"><a href="https://www.biletimgo.com/kampanyalar">Kampanyalar</a></li>
+							<li class="footeritems"><a href="https://www.biletimgo.com/biletini-yonet">Organizatörlere Özel</a></li>
+						</ul>
+					</div>
+					<div class="support clearfix">
+						<h3>ŞEHRE GÖRE ETKİNLİKLER</h3>
+						<ul>
+							<li class="footeritems"><a href="https://www.biletimgo.com/sehir-etkinlikleri/istanbul">İstanbul Etkinlikleri</a></li>
+							<li class="footeritems"><a href="https://www.biletimgo.com/sehir-etkinlikleri/ankara">Ankara Etkinlikleri</a></li>
+							<li class="footeritems"><a href="https://www.biletimgo.com/sehir-etkinlikleri/izmir">İzmir Etkinlikleri</a></li>
+							<li class="footeritems"><a href="https://www.biletimgo.com/sehir-etkinlikleri">Tüm Şehirler</a></li>
+						</ul>
+					</div>
+
+					<div class="support clearfix">
+						<h3>ÖZEL GÜN ETKİNLİKLERİ</h3>
+						<ul>
+							<li class="footeritems"><a href="https://www.biletimgo.com/ozel-gun/halloween">Halloween</a></li>
+							<li class="footeritems"><a href="https://www.biletimgo.com/ozel-gun/yilbasi">Yılbaşı</a></li>
+							<li class="footeritems"><a href="https://www.biletimgo.com/ozel-gun/sevgililer-gunu">Sevgililer Günü</a></li>
+							<li class="footeritems"><a href="https://www.biletimgo.com/ozel-gun-etkinlikleri">Tümü</a></li>
+						</ul>
+					</div>
+
+
+
+					<div class="support clearfix">
+						<h3>GİZLİLİK VE KULLANIM</h3>
+						<ul>
+							<li class="footeritems"><a href="https://www.biletimgo.com/kullanim-kosullari">Kullanım Koşulları</a></li>
+							<li class="footeritems"><a href="https://www.biletimgo.com/satis-politikasi-ve-sozlesmesi">Satış Politikası ve Sözleşmesi</a></li>
+							<li class="footeritems"><a href="https://www.biletimgo.com/gizlilik-politikasi-ve-kisisel-veriler">Gizlilik Politikası ve Çerezler</a></li>
+						</ul>
+					</div>
+					<div class="social clearfix">
+						<h3>BİZİ TAKİP EDİN</h3>
+						<ul>
+							<li>
+								<a href="https://www.facebook.com/biletimGO/" target="_blank" rel="nofollow">
+									<i style="color: #225b99;" class="fa fa-facebook" aria-hidden="true"></i> Facebook
+								</a>
+							</li>
+							<li>
+								<a href="https://www.instagram.com/biletimgo/" target="_blank" rel="nofollow">
+									<i style="color: #d341b2;" class="fa fa-instagram" aria-hidden="true"></i> Instagram
+								</a>
+							</li>
+							<li>
+								<a href="https://twitter.com/biletimGO" target="_blank" rel="nofollow">
+									<svg style="fill: #fff; margin-right:7px;" xmlns="http://www.w3.org/2000/svg" height="1em" viewBox="0 0 512 512"><path d="M389.2 48h70.6L305.6 224.2 487 464H345L233.7 318.6 106.5 464H35.8L200.7 275.5 26.8 48H172.4L272.9 180.9 389.2 48zM364.4 421.8h39.1L151.1 88h-42L364.4 421.8z"/></svg> @biletimGO
+								</a>
+							</li>
+							<li>
+								<a href="https://www.linkedin.com/company/biletimgo/" target="_blank" rel="nofollow">
+									<i style="color: #0a66c2;" class="fa-brands fa-linkedin"></i> LinkedIn
+								</a>
+							</li>
+						</ul>
+					</div>
+					<div class="support clearfix">
+						<h3>UYGULAMALAR</h3>
+						<ul>
+							<li style="border-right: none;">
+								<a href="https://play.google.com/store/apps/details?id=com.girmas.biletimgo" target="_blank" rel="nofollow">
+									<img src="https://www.biletimgo.com/images/google-play.png">
+								</a>
+							</li>
+							<li>
+								<a href="https://apps.apple.com/tr/app/biletimgo-etkinlik-biletleri/id6475042324?l=tr" target="_blank" rel="nofollow">
+									<img src="https://www.biletimgo.com/images/app-store.png">
+								</a>
+							</li>
+						</ul>
+					</div>
+				</div>
+				<div class="footer-2 col-md-3">
+					<div class="footer-dashboard">
+						<h3>biletimGO Organizatör</h3>
+						<ul>
+							<li><a href="https://www.biletimgo.com/biletimgo-panel" target="_blank" rel="nofollow noopener noreferrer">Organizatör Girişi</a></li>
+							<li><a href="https://www.biletimgo.com/biletini-yonet">Biletini Sat & Yönet</a></li>
+							<li><a href="https://www.biletimgo.com/biletini-yonet#ucretli">Ücretli Etkinliğim Var</a></li>
+							<li><a href="https://www.biletimgo.com/biletini-yonet#ucretsiz">Ücretsiz Etkinliğim Var</a></li>
+							<li><a href="https://gise.biletimgo.com" target="_blank" rel="nofollow noopener noreferrer">Gişe Girişi</a></li>
+							<li>
+								<img src="https://www.biletimgo.com/images/biletimgo-odeme-yontemleri-2x.png" style="width:100%;" alt="biletimGO Güvenlik">
+							</li>
+						</ul>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</footer>
+<div id="yukaricik" class="basadon" align="center" onclick="topFunction();return false;">
+	<i class="fa fa-chevron-up"></i>
+</div>
+<script src="https://www.biletimgo.com/js/jquery-3.2.0.min.js"></script>
+<script src="https://www.biletimgo.com/js/bootstrap-slider.min.js"></script>
+<script src="https://www.biletimgo.com/js/bootstrap-select.min.js"></script>
+<script src="https://www.biletimgo.com/js/jquery.scrolling-tabs.min.js"></script>
+<script src="https://www.biletimgo.com/js/jquery.countdown.min.js"></script>
+<script src="https://www.biletimgo.com/js/jquery.flexslider-min.js"></script>
+<script src="https://www.biletimgo.com/js/jquery.imagemapster.min.js"></script>
+<script src="https://www.biletimgo.com/js/bootstrap.min.js"></script>
+<script src="https://www.biletimgo.com/js/featherlight.min.js"></script>
+<script src="https://www.biletimgo.com/js/featherlight.gallery.min.js"></script>
+<script src="https://www.biletimgo.com/js/bootstrap.offcanvas.min.js"></script>
+<script src="https://www.biletimgo.com/js/main.js?v=2"></script>
+<script async src="https://static.getclicky.com/101144922.js"></script>
+<noscript><p><img alt="Clicky" width="1" height="1" src="https://in.getclicky.com/101144922ns.gif" /></p></noscript>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a4973ce93fdce7ba',t:'MTc5MTgxOTk5Mg=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html><script type="text/javascript">
+	$(document).ready(function() {
+		var insayi = $(".biletkutu").length;
+		if (insayi > 4) {
+			$("#tumbiletlerigosterkutu").css('display', 'flex');
+			var indongu = 1;
+			$('.biletkutu').map(function() {
+				if (indongu > 4) {
+					$(this).hide();
+				}
+				indongu++;
+			});
+		} else {
+			$('.biletkutu').last().css('border-bottom', 'none');
+		}
+		$("#tumbiletlerigoster").on('click', function(e) {
+			e.preventDefault();
+			$(".biletkutu").map(function() {
+				$(this).show(250);
+			});
+			$("#tumbiletlerigosterkutu").hide();
+			$('.biletkutu').last().css('border-bottom', 'none');
+		});
+		$("#yorumgonder").on('click', function(e) {
+			var adsoyad = $("#yorumadsoyadinput").val();
+			adsoyad = $($.parseHTML(adsoyad)).text();
+			adsoyad = adsoyad.trim();
+			adsoyad = adsoyad.replace(/\s+/g, ' ');
+			$("#yorumadsoyadinput").val(adsoyad);
+			var eposta = $("#yorumepostainput").val();
+			eposta = $($.parseHTML(eposta)).text();
+			eposta = eposta.replace(/\İ/g, 'i');
+			eposta = eposta.toLowerCase();
+			eposta = eposta.replace(/\s+/g, '');
+			eposta = eposta.trim();
+			$("#yorumepostainput").val(eposta);
+			var yorum = $("#yorummesajinizinput").val();
+			yorum = $($.parseHTML(yorum)).text();
+			yorum = yorum.trim();
+			yorum = yorum.replace(/\s+/g, ' ');
+			$("#yorummesajinizinput").val(yorum);	
+			var etkinlik = $(this).data('etkinlik');
+			var testEmail = /^[A-Z0-9._%+-]+@([A-Z0-9-]+\.)+[A-Z]{2,4}$/i;
+			if (testEmail.test(eposta)) {
+				if (adsoyad.length != 0) {
+					if (yorum.length != 0) {
+						$.post("../../yorumgonder.php", {"yorumgonder" : 1, "etkinlik" : etkinlik, "adsoyad" : adsoyad, "eposta" : eposta, "yorum" : yorum}, function(cevap) {
+							if (cevap == "5dk-gecmedi") {
+								swal({
+									title: "Hata",
+									text: "5 dakika içerisinde 1 kere yorum gönderebilirsiniz.",
+									icon: "error",
+									button: "Tamam",
+									dangerMode:true
+								});
+							} else if (cevap == "hata") {
+								swal({
+									title: "Hata",
+									text: "Bir sorun oluştu. Lütfen tekrar deneyiniz.",
+									icon: "error",
+									button: "Devam",
+									dangerMode: true,
+								});
+							} else if (cevap == "ok") {
+								$("#yorumadsoyadinput").val("");
+								$("#yorumepostainput").val("");
+								$("#yorummesajinizinput").val("");
+								swal({
+									title: "Başarılı",
+									text: "Yorumunuz organizatöre ulaştırılmıştır.",
+									icon: "success",
+									button: "Tamam",
+								});
+							} else {
+								swal({
+									title: "Hata",
+									text: "Bir sorun oluştu. Lütfen tekrar deneyiniz.",
+									icon: "error",
+									button: "Devam",
+									dangerMode: true,
+								});
+							}
+						});
+					} else {
+						swal({
+							title: "Hata",
+							text: "İstenilen bilgileri eksiksiz doldurunuz.",
+							icon: "error",
+							button: "Devam",
+							dangerMode: true,
+						});
+					}
+				} else {
+					swal({
+						title: "Hata",
+						text: "İstenilen bilgileri eksiksiz doldurunuz.",
+						icon: "error",
+						button: "Devam",
+						dangerMode: true,
+					});
+				}
+			} else {
+				swal({
+					title: "Hata",
+					text: "Geçersiz e-posta adresi.",
+					icon: "error",
+					button: "Tekrar Dene",
+					dangerMode: true,
+				});
+			}
+			e.preventDefault();
+		});
+					var bitis = 1791820800000;
+			var sayac = setInterval(function() {
+				let suan = new Date().getTime(); 
+				let t = bitis - suan;
+				if (t >= 0) {
+					let gunler = Math.floor((t / (1000 * 60 * 60 * 24)));
+					let saatler = Math.floor((t % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+					let dakikalar = Math.floor((t % (1000 * 60 * 60)) / (1000 * 60));
+					let saniyeler = Math.floor((t % (1000 * 60)) / 1000);
+					dakikalar = ("0" + dakikalar).slice(-2);
+					saniyeler = ("0" + saniyeler).slice(-2);
+					saatler = ("0" + saatler).slice(-2);
+					$("#kalangun").text(gunler);
+					$("#kalansaat").text(saatler);
+					$("#kalandakika").text(dakikalar);
+					$("#kalansaniye").text(saniyeler);
+				} else {
+					location.reload();
+				}
+			}, 1000);
+					$('#editor a').each(function() {
+			var href = $(this).attr('href');
+			if (href.indexOf('?') !== -1) {
+				$(this).attr('href', href + '&departure=ok');
+			} else {
+				$(this).attr('href', href + '?departure=ok');
+			}
+		});
+		$('#editor a').each(function() {
+			if (!$(this).attr('href').includes('digiturkburada')) {
+				$(this).attr({
+					'target': '_blank',
+					'rel': 'nofollow'
+				});
+			} else {
+				$(this).attr({
+					'target': '_blank'
+				});
+			}
+		});
+		$("#oturmaduzenigoster").on('click', function() {
+			$('html,body').animate({
+				scrollTop: $("#oturmadetay").offset().top - 10
+			}, 'slow');
+		});
+			});
+</script>
