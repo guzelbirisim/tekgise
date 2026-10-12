@@ -1,4 +1,5 @@
 // The ingest steps, shared by the command line (core/cli.ts) and the server's scheduled refresh.
+import { closeBrowser } from './browser.ts'
 import { build } from './build.ts'
 import { CONNECTORS as MAIN_CONNECTORS } from './connectors.ts'
 import { EXTRA_CONNECTORS } from './connectors-extra.ts'
@@ -90,5 +91,8 @@ export async function refresh(max = 300) {
     log('refresh done', built, alerts)
     return { ...built, alerts, seconds: Math.round((Date.now() - started) / 1000) }
   }
-  finally { running = false }
+  finally {
+    running = false
+    await closeBrowser()
+  }
 }

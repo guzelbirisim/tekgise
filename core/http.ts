@@ -1,6 +1,7 @@
 // Polite HTTP for the connectors: a browser-like user agent, a timeout, and a fixed gap between requests to the same host.
 
 import { fetch as relayFetch, ProxyAgent } from 'undici'
+import { browserText, viaBrowser } from './browser.ts'
 
 // Some sellers refuse data-centre addresses. When TEKGISE_RELAY points at a forward proxy on a home connection
 // (scripts/home-proxy.mjs), requests to those sellers go through it; everything else goes out directly.
@@ -30,6 +31,7 @@ export async function fetchText(url: string, init: RequestInit = {}): Promise<st
   await sleep(at - Date.now())
   for (let attempt = 0; ; attempt++) {
     try {
+      if (viaBrowser(host)) return await browserText(url, init)
       const options = { ...init, headers: { 'user-agent': UA, 'accept-language': 'tr-TR,tr;q=0.9', ...init.headers }, signal: AbortSignal.timeout(30000) }
       const res = viaRelay(host) ? await relayFetch(url, { ...options, dispatcher: RELAY } as any) as unknown as Response : await fetch(url, options)
       if (res.status === 429 || res.status >= 500) throw new HttpError(res.status, url)

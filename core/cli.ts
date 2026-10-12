@@ -7,6 +7,7 @@
 //   pnpm ingest notify               send pending alerts to Telegram
 //   pnpm ingest genres [max]         look up genres for artists no seller labelled
 //   pnpm ingest redetail [src]       fetch every event's detail again (after a connector learns a new field)
+import { closeBrowser } from './browser.ts'
 import { build } from './build.ts'
 import { db } from './db.ts'
 import { lookUpGenres } from './genres.ts'
@@ -25,3 +26,4 @@ else if (cmd === 'redetail') { db().prepare('update fetches set fetched_at = nul
 else if (cmd === 'key') { console.log('Yönetici anahtarı:', adminKey(), '\nBaşka bir cihazda /yonetici sayfasına gir ve bu anahtarı yaz.') }
 else if (cmd === 'notify') { log('alerts', await notify()) }
 else { console.error('unknown command', cmd); process.exit(1) }
+await closeBrowser()
