@@ -65,7 +65,9 @@ export async function detail(max: number, only?: string) {
       catch (e: any) {
         failed++
         applyDetail(c.source, key, [], false)
-        // A run of failures means the seller is blocking or down; stop instead of hammering it.
+        // A page that is simply gone (a season ticket, a removed event) says nothing about the seller's health.
+        if (e.status === 404) continue
+        // A run of other failures means the seller is blocking or down; stop instead of hammering it.
         if (++streak >= 8) { log(c.label, 'stopping after repeated failures:', e.message); break }
       }
       if (++done % 100 === 0) log(c.label, `${done}/${queue.length}`, `(${empty} empty, ${failed} failed)`)
