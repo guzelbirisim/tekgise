@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // A panel that drops under its trigger on desktop and rises as a sheet from the bottom on phones.
-const props = defineProps<{ title: string, open: boolean, done?: string, align?: 'left' | 'right' }>()
+const props = defineProps<{ title: string, open: boolean, done?: string, align?: 'left' | 'right', full?: boolean }>()
+// On a phone the sheet is moved to the end of the page: a sticky or blurred ancestor would otherwise trap it.
+const mobile = useIsMobile()
 const emit = defineEmits<{ close: [] }>()
 
 const panel = ref<HTMLElement>()
@@ -29,10 +31,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <Teleport to="body" :disabled="!mobile">
   <Transition name="panel">
-    <div v-if="open" class="layer" :class="align ?? 'left'">
+    <div v-if="open" class="layer" :class="[align ?? 'left', { full }]">
       <div class="backdrop" @click="emit('close')" />
       <section ref="panel" class="panel" role="dialog" :aria-label="title" tabindex="-1">
+        <span class="grip" aria-hidden="true" />
         <header>
           <h2>{{ title }}</h2>
           <button class="x" aria-label="Kapat" @click="emit('close')"><Icon name="ph:x-bold" /></button>
@@ -45,6 +49,7 @@ onBeforeUnmount(() => {
       </section>
     </div>
   </Transition>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -86,6 +91,7 @@ footer { display: flex; align-items: center; justify-content: space-between; gap
   font-weight: 700;
 }
 
+.grip { display: none; }
 .panel-enter-active, .panel-leave-active { transition: opacity 0.18s var(--ease); }
 .panel-enter-active .panel, .panel-leave-active .panel { transition: transform 0.22s var(--ease); }
 .panel-enter-from, .panel-leave-to { opacity: 0; }
@@ -102,6 +108,9 @@ footer { display: flex; align-items: center; justify-content: space-between; gap
     padding-bottom: env(safe-area-inset-bottom);
   }
   .panel-enter-from .panel, .panel-leave-to .panel { transform: translateY(40%); }
+  .full .panel { height: 92dvh; max-height: 92dvh; }
+  .grip { display: block; width: 44px; height: 4px; margin: 8px auto -4px; border-radius: 2px; background: var(--gece-3); }
+  .done { flex: 1; }
 }
 </style>
 

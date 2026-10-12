@@ -105,6 +105,27 @@ img { display: block; max-width: 100%; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* Filter pickers, shared by the desktop panels and the phone sheet. */
+.f-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.f-chips .chip.small, .chip.small { min-height: 36px; padding: 0 12px; font-size: 0.88rem; }
+.f-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.f-dates label { display: grid; gap: 6px; font-size: 0.82rem; color: var(--soluk); }
+.f-dates input, .f-search { min-height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--gece-3); background: var(--gece); min-width: 0; }
+.f-search { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; color: var(--soluk); }
+.f-search input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--bilet); }
+.f-search:focus-within { border-color: var(--isik); }
+.f-checks { list-style: none; margin: 0; padding: 0; }
+.f-checks label { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 8px; margin-inline: -8px; border-radius: 10px; cursor: pointer; }
+.f-checks label:hover { background: var(--gece-3); }
+.f-checks input { flex: none; width: 22px; height: 22px; accent-color: var(--isik); }
+.f-checks .name { flex: 1; }
+.f-checks .n { font-size: 0.86rem; color: var(--soluk); }
+.f-checks .none { color: var(--soluk); }
+.f-checks .ico { font-size: 1.25rem; }
+.f-empty { padding: 14px 0; color: var(--soluk); }
+.f-sub { margin: 16px 0 10px; font-size: 0.86rem; font-weight: 600; color: var(--soluk); }
+.f-more { min-height: 44px; color: var(--isik); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
 /* Loading stand-ins: quiet blocks with a slow light passing over them. */
 .bone {
   background: linear-gradient(100deg, var(--gece-2) 30%, var(--gece-3) 50%, var(--gece-2) 70%) 0 0 / 300% 100%;

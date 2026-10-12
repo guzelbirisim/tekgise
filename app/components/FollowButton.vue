@@ -24,7 +24,7 @@ async function toggle() {
     @click="toggle"
   >
     <Icon :name="existing ? 'ph:bell-ringing-fill' : 'ph:bell-bold'" />
-    {{ existing ? 'Alarm kurulu' : 'Alarm kur' }}
+    <span class="label">{{ existing ? 'Alarm kurulu' : 'Alarm kur' }}</span>
   </button>
 </template>
 

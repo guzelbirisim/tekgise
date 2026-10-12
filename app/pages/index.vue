@@ -70,8 +70,13 @@ const strip = computed(() => Array.from({ length: 14 }, (_, i) => addDays(todayI
 const pickedDay = computed(() => (f.range.value && !f.state.value.preset && f.range.value.from === f.range.value.to ? f.range.value.from : null))
 
 const moreOpen = ref(false)
-const PRICE_STEPS = [250, 500, 750, 1000, 1500, 2500, 5000]
-const sellerCount = computed(() => new Map(facets.value.sellers.map(s => [s.value!, s.count])))
+const mobile = useIsMobile()
+const sheet = useFilterSheet()
+// Everything the phone sheet holds, so its button can show one number.
+const sheetCount = computed(() => {
+  const s = f.state.value
+  return f.activeCount.value + s.cities.length + s.cats.length + s.subs.length + s.districts.length + (s.side ? 1 : 0) + (f.range.value ? 1 : 0) + (s.sort !== 'tarih' ? 1 : 0)
+})
 
 const active = computed(() => {
   const s = f.state.value
@@ -123,10 +128,10 @@ useHead({ title: computed(() => (f.state.value.q ? `${f.state.value.q} – tekgi
 <template>
   <main class="wrap">
     <section class="hero">
-      <SentenceFilter :cities="facets.cities" :cats="facets.cats" :total="total" />
+      <SentenceFilter :cities="facets.cities" :cats="facets.cats" :subs="facets.subs" :total="total" />
     </section>
 
-    <div v-if="earlier.length" class="rail earlier" aria-label="Daha önce kullandığın filtreler">
+    <div v-if="earlier.length" class="rail earlier" :class="{ filtered: !browsing }" aria-label="Daha önce kullandığın filtreler">
       <span class="earlier-title"><Icon name="ph:clock-counter-clockwise-bold" />Son filtrelerin</span>
       <span v-for="s in earlier" :key="s.to" class="chip small past">
         <NuxtLink :to="s.to">{{ s.label }}</NuxtLink>
@@ -180,32 +185,17 @@ useHead({ title: computed(() => (f.state.value.q ? `${f.state.value.q} – tekgi
           <Icon :name="f.state.value.map ? 'ph:list-bold' : 'ph:map-trifold-bold'" /><span class="tool-label">{{ f.state.value.map ? 'Liste' : 'Harita' }}</span>
         </button>
         <div class="more">
-          <button class="chip small" :aria-expanded="moreOpen" @click="moreOpen = !moreOpen">
+          <button class="chip small filters" :aria-expanded="mobile ? sheet.open.value : moreOpen" @click="mobile ? sheet.show('when') : (moreOpen = !moreOpen)">
             <Icon name="ph:sliders-horizontal-bold" /> Filtreler
-            <span v-if="f.activeCount.value" class="dot tabular">{{ f.activeCount.value }}</span>
+            <span v-if="mobile ? sheetCount : f.activeCount.value" class="dot tabular">{{ mobile ? sheetCount : f.activeCount.value }}</span>
           </button>
-          <FilterPanel title="Filtreler" :open="moreOpen" align="right" :done="`${total.toLocaleString('tr-TR')} etkinliği göster`" @close="moreOpen = false">
+          <FilterPanel v-if="!mobile" title="Filtreler" :open="moreOpen" align="right" :done="`${total.toLocaleString('tr-TR')} etkinliği göster`" @close="moreOpen = false">
             <h3 class="sect">En fazla ne kadar?</h3>
-            <div class="chips">
-              <button v-for="p in PRICE_STEPS" :key="p" class="chip small tabular" :aria-pressed="f.state.value.priceMax === p" @click="f.patch({ fiyat: f.state.value.priceMax === p ? undefined : String(p) })">{{ lira(p) }}</button>
-            </div>
+            <PickMore part="price" :sellers="facets.sellers" />
             <h3 class="sect">Satıcı</h3>
-            <ul class="checks">
-              <li v-for="(name, id) in SELLER_NAMES" :key="id">
-                <label>
-                  <input type="checkbox" :checked="f.state.value.sellers.includes(id)" @change="f.toggleSeller(id)">
-                  <span class="name">{{ name }}</span>
-                  <span class="n tabular">{{ sellerCount.get(id) ?? 0 }}</span>
-                </label>
-              </li>
-            </ul>
+            <PickMore part="sellers" :sellers="facets.sellers" />
             <h3 class="sect">Diğer</h3>
-            <ul class="checks">
-              <li><label><input type="checkbox" :checked="f.state.value.multi" @change="f.patch({ coklu: f.state.value.multi ? undefined : '1' })"><span class="name">Yalnızca birden fazla satıcıda olanlar</span></label></li>
-              <li><label><input type="checkbox" :checked="f.state.value.saving" @change="f.patch({ ucuz: f.state.value.saving ? undefined : '1' })"><span class="name">Yalnızca satıcılar arasında fiyat farkı olanlar</span></label></li>
-              <li><label><input type="checkbox" :checked="f.state.value.showSoldOut" @change="f.patch({ tukenen: f.state.value.showSoldOut ? undefined : '1' })"><span class="name">Tükenenleri de göster</span></label></li>
-              <li><label><input type="checkbox" :checked="f.state.value.allOngoing" @change="f.patch({ surekli: f.state.value.allOngoing ? undefined : 'hepsi' })"><span class="name">Her gün açık yerleri (müze, tema parkı) günlere kat</span></label></li>
-            </ul>
+            <PickMore part="options" :sellers="facets.sellers" />
           </FilterPanel>
         </div>
         <label class="chip small sort">
@@ -257,6 +247,7 @@ useHead({ title: computed(() => (f.state.value.q ? `${f.state.value.q} – tekgi
         </button>
       </div>
     </div>
+    <MobileFilters :facets="facets" :total="total" />
   </main>
 </template>
 
@@ -328,18 +319,6 @@ useHead({ title: computed(() => (f.state.value.q ? `${f.state.value.q} – tekgi
 
 .sect { margin: 14px 0 10px; font-size: 0.84rem; font-weight: 600; color: var(--soluk); }
 .sect:first-child { margin-top: 0; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.checks { list-style: none; margin: 0; padding: 0; }
-.checks label { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 8px; margin-inline: -8px; border-radius: 10px; cursor: pointer; }
-.checks label:hover { background: var(--gece-3); }
-.checks input { width: 20px; height: 20px; accent-color: var(--isik); }
-.checks .name { flex: 1; }
-.checks .n { font-size: 0.86rem; color: var(--soluk); }
-
-.all-title { margin-top: clamp(34px, 5vw, 60px); padding-top: 22px; border-top: 1px solid var(--gece-3); font-family: var(--display); font-stretch: 78%; font-weight: 800; font-size: clamp(1.7rem, 4vw, 2.8rem); letter-spacing: -0.02em; }
-.corrected { margin-top: 20px; padding: 12px 16px; border-radius: 12px; background: var(--gece-2); border: 1px solid var(--gece-3); color: var(--soluk); }
-.corrected strong { color: var(--bilet); }
-.corrected button { margin-left: 8px; color: var(--isik); text-decoration: underline; text-underline-offset: 3px; }
 .wall { transition: opacity 0.2s; min-height: 50vh; }
 .wall.busy { opacity: 0.55; }
 .day-group { padding-top: clamp(26px, 4vw, 44px); }
@@ -366,13 +345,21 @@ useHead({ title: computed(() => (f.state.value.q ? `${f.state.value.q} – tekgi
 .load { min-height: 48px; padding: 0 24px; border-color: var(--isik); color: var(--isik); }
 
 @media (max-width: 720px) {
-  .toolbar { top: 58px; flex-wrap: wrap; gap: 8px 10px; }
-  .applied { order: 3; flex-basis: 100%; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); }
-  .tools { margin-left: auto; }
-  .sort select { max-width: 104px; text-overflow: ellipsis; }
+  .hero { padding-block: 22px 16px; }
+  /* On a phone the finer choices live in the filter sheet; the page keeps one row of categories and the days. */
+  .controls .subs { display: none; }
+  .earlier.filtered { display: none; }
+  .toolbar { top: 58px; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-block: 8px; }
+  .total { margin-right: auto; }
+  .total strong { font-size: 1.1rem; }
+  .tools, .tools.alone { margin-left: 0; gap: 6px; }
+  .sort { display: none; }
   .tool-label { display: none; }
-  /* Four controls do not fit beside the count on a phone: they take their own row and scroll if they must. */
-  .tools, .tools.alone { order: 2; flex: 1 1 100%; min-width: 0; margin-left: 0; overflow-x: auto; scrollbar-width: none; }
-  .tools > * { flex: none; }
+  .tools :deep(.follow .label) { display: none; }
+  .tools .chip.small, .tools :deep(.follow) { min-height: 40px; padding: 0 12px; }
+  .filters { background: var(--bilet); border-color: var(--bilet); color: var(--murekkep); font-weight: 700; }
+  .filters .dot { background: var(--murekkep); color: var(--bilet); }
+  .applied { order: 3; flex-basis: 100%; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); }
+  .day-group { padding-top: 24px; }
 }
 </style>

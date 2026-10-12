@@ -8,6 +8,7 @@ const router = useRouter()
 const favorites = useFavorites()
 const alerts = useAlerts()
 const recent = useRecent()
+const mobile = useIsMobile()
 
 const text = ref(String(route.query.q ?? ''))
 const focused = ref(false)
@@ -60,7 +61,7 @@ const RECENT_ICON = { search: 'ph:clock-counter-clockwise-bold', artist: 'ph:use
         <Icon name="ph:magnifying-glass-bold" class="glass" />
         <input
           v-model="text" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false"
-          placeholder="Sanatçı, oyun veya mekan ara" aria-label="Etkinlik ara"
+          :placeholder="mobile ? 'Etkinlik ara' : 'Sanatçı, oyun veya mekan ara'" aria-label="Etkinlik ara"
           @focus="focused = true" @blur="focused = false"
         >
         <button v-if="text" type="button" class="wipe" aria-label="Aramayı temizle" @mousedown.prevent @click="clear"><Icon name="ph:x-bold" /></button>
