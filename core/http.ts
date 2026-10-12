@@ -1,5 +1,13 @@
 // Polite HTTP for the connectors: a browser-like user agent, a timeout, and a fixed gap between requests to the same host.
 
+import { fetch as relayFetch, ProxyAgent } from 'undici'
+
+// Some sellers refuse data-centre addresses. When TEKGISE_RELAY points at a forward proxy on a home connection
+// (scripts/home-proxy.mjs), requests to those sellers go through it; everything else goes out directly.
+const RELAY = process.env.TEKGISE_RELAY ? new ProxyAgent(process.env.TEKGISE_RELAY) : undefined
+const RELAY_HOSTS = (process.env.TEKGISE_RELAY_HOSTS ?? 'passo.com.tr,bubilet.com.tr,biletimgo.com').split(',').map(h => h.trim()).filter(Boolean)
+const viaRelay = (host: string) => !!RELAY && RELAY_HOSTS.some(h => host === h || host.endsWith(`.${h}`))
+
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36'
 // About two requests a second per host; TEKGISE_GAP_MS slows it down if a seller starts refusing.
 const GAP_MS = Number(process.env.TEKGISE_GAP_MS) || 450
@@ -22,7 +30,8 @@ export async function fetchText(url: string, init: RequestInit = {}): Promise<st
   await sleep(at - Date.now())
   for (let attempt = 0; ; attempt++) {
     try {
-      const res = await fetch(url, { ...init, headers: { 'user-agent': UA, 'accept-language': 'tr-TR,tr;q=0.9', ...init.headers }, signal: AbortSignal.timeout(30000) })
+      const options = { ...init, headers: { 'user-agent': UA, 'accept-language': 'tr-TR,tr;q=0.9', ...init.headers }, signal: AbortSignal.timeout(30000) }
+      const res = viaRelay(host) ? await relayFetch(url, { ...options, dispatcher: RELAY } as any) as unknown as Response : await fetch(url, options)
       if (res.status === 429 || res.status >= 500) throw new HttpError(res.status, url)
       if (!res.ok) throw Object.assign(new HttpError(res.status, url), { fatal: true })
       return await res.text()
