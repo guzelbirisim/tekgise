@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fromSeller, fromTitle } from '../core/categories.ts'
+import { isPushService } from '../core/push.ts'
 import { cityOf, cleanTitle, districtOf, editDistance, fold, plainText, titleTokens, venueTokens } from '../core/text.ts'
 
 describe('fold', () => {
@@ -78,5 +79,22 @@ describe('categories', () => {
     expect(fromTitle('Candlelight: Vivaldi')).toEqual({ cat: 'konser', sub: 'klasik' })
     expect(fromTitle('Leonardo Da Vinci Dijital Sanat Sergisi')?.cat).toBe('sergi')
     expect(fromTitle('Duman')).toBeNull()
+  })
+})
+
+describe('push subscriptions', () => {
+  it('accepts the browsers' own push services', () => {
+    expect(isPushService('https://fcm.googleapis.com/fcm/send/abc')).toBe(true)
+    expect(isPushService('https://updates.push.services.mozilla.com/wpush/v2/abc')).toBe(true)
+    expect(isPushService('https://web.push.apple.com/abc')).toBe(true)
+    expect(isPushService('https://db5p.notify.windows.com/w/?token=abc')).toBe(true)
+  })
+  it('refuses anything else, so the server cannot be pointed at an arbitrary address', () => {
+    expect(isPushService('https://127.0.0.1/admin')).toBe(false)
+    expect(isPushService('http://fcm.googleapis.com/fcm/send/abc')).toBe(false)
+    expect(isPushService('https://fcm.googleapis.com:8443/x')).toBe(false)
+    expect(isPushService('https://fcm.googleapis.com.evil.example/x')).toBe(false)
+    expect(isPushService('https://user@fcm.googleapis.com/x')).toBe(false)
+    expect(isPushService('not a url')).toBe(false)
   })
 })
