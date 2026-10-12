@@ -83,7 +83,7 @@ describe('categories', () => {
 })
 
 describe('push subscriptions', () => {
-  it('accepts the browsers' own push services', () => {
+  it('accepts each browser vendor\'s push service', () => {
     expect(isPushService('https://fcm.googleapis.com/fcm/send/abc')).toBe(true)
     expect(isPushService('https://updates.push.services.mozilla.com/wpush/v2/abc')).toBe(true)
     expect(isPushService('https://web.push.apple.com/abc')).toBe(true)

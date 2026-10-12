@@ -25,7 +25,8 @@ const PUSH_SUFFIXES = ['.notify.windows.com', '.push.apple.com', '.push.services
 export function isPushService(endpoint: unknown): boolean {
   try {
     const url = new URL(String(endpoint))
-    const host = url.hostname.toLowerCase().replace(/.$/, '')
+    // A hostname may be written with a trailing dot; it is the same host.
+    const host = url.hostname.toLowerCase().replace(/\.$/, '')
     return url.protocol === 'https:' && !url.port && !url.username && (PUSH_HOSTS.includes(host) || PUSH_SUFFIXES.some(s => host.endsWith(s)))
   }
   catch { return false }
