@@ -25,7 +25,8 @@ export function setDevice(event: H3Event, id: string) {
 export function isAdmin(event: H3Event): boolean {
   const loopback = (ip?: string) => !!ip && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(ip.trim())
   // Behind a proxy the socket is always local, so the forwarded address has to be local too.
-  const forwarded = getRequestHeader(event, 'x-forwarded-for')?.split(',')[0]
+  // A Cloudflare Tunnel also runs on this machine; it marks every visitor it brings in with their real address.
+  const forwarded = (getRequestHeader(event, 'cf-connecting-ip') ?? getRequestHeader(event, 'x-forwarded-for'))?.split(',')[0]
   // The dev server hands requests over a pipe with no address, which only happens on this machine. In production a
   // request without an address is the server calling itself while rendering a page for someone else: never trusted.
   const socket = event.node.req.socket?.remoteAddress
