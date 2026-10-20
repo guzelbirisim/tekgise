@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const route = useRoute()
 const slug = String(route.params.slug)
-const { data, error, status } = useLazyFetch<{ venue: { slug: string, name: string, city: string | null, lat: number | null, lon: number | null, events: number } }>(`/api/venues/${slug}`)
+const { data, error, status, refresh } = useLazyFetch<{ venue: { slug: string, name: string, city: string | null, lat: number | null, lon: number | null, events: number } }>(`/api/venues/${slug}`)
 
 const venue = computed(() => data.value?.venue)
 useHead({ title: () => (venue.value ? `${venue.value.name} – tekgişe` : 'tekgişe') })
@@ -11,6 +11,11 @@ useHead({ title: () => (venue.value ? `${venue.value.name} – tekgişe` : 'tekg
   <main v-if="!venue && status === 'pending'" class="wrap waiting" aria-busy="true">
     <div class="bone title" />
     <SkeletonGrid heading />
+  </main>
+  <main v-else-if="unreachable(error)" class="wrap waiting">
+    <h1>Bağlantı yok.</h1>
+    <p>Bu sayfa daha önce açılmadığı için çevrimdışı gösterilemiyor.</p>
+    <button type="button" class="chip is-on" @click="refresh()">Tekrar dene</button>
   </main>
   <main v-else-if="!venue" class="wrap waiting">
     <h1>Bu mekanda yaklaşan etkinlik yok.</h1>
@@ -29,6 +34,7 @@ useHead({ title: () => (venue.value ? `${venue.value.name} – tekgişe` : 'tekg
 .waiting { padding-top: clamp(28px, 6vw, 72px); min-height: 70vh; display: grid; align-content: start; justify-items: start; gap: 18px; }
 .waiting .title { width: min(520px, 80%); height: clamp(48px, 9vw, 92px); border-radius: 14px; }
 .waiting h1 { font-family: var(--display); font-stretch: 78%; font-weight: 800; font-size: clamp(1.8rem, 5vw, 3rem); line-height: 1.05; }
+.waiting p { color: var(--soluk); }
 .waiting :deep(.skeleton) { width: 100%; }
 .city { background: var(--isik); border-color: var(--isik); color: var(--murekkep); font-weight: 700; }
 </style>

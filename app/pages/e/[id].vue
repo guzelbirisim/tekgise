@@ -4,7 +4,7 @@ interface Change { kind: string, old: string, new: string, at: string }
 
 const route = useRoute()
 const favorites = useFavorites()
-const { data, error, status } = useLazyFetch<{ event: any, offers: Offer[], nearby: any[], artists: { slug: string, name: string }[], changes: Change[] }>(`/api/events/${route.params.id}`)
+const { data, error, status, refresh } = useLazyFetch<{ event: any, offers: Offer[], nearby: any[], artists: { slug: string, name: string }[], changes: Change[] }>(`/api/events/${route.params.id}`)
 
 // Only read inside the part of the page that is shown once the data is there.
 const event = computed(() => data.value!.event)
@@ -59,6 +59,11 @@ useHead({ title: () => (data.value ? `${data.value.event.title} – tekgişe` : 
       <div class="bone ticket-bone" />
       <div class="bone ticket-bone" />
     </div>
+  </main>
+  <main v-else-if="unreachable(error)" class="wrap gone-page">
+    <h1>Bağlantı yok.</h1>
+    <p>Bu sayfa daha önce açılmadığı için çevrimdışı gösterilemiyor.</p>
+    <button type="button" class="chip is-on" @click="refresh()">Tekrar dene</button>
   </main>
   <main v-else-if="!data" class="wrap gone-page">
     <h1>Bu etkinlik artık listelenmiyor.</h1>
@@ -168,7 +173,7 @@ useHead({ title: () => (data.value ? `${data.value.event.title} – tekgişe` : 
 .glow img { width: 100%; height: 100%; object-fit: cover; filter: blur(70px) saturate(1.5) brightness(0.5); transform: scale(1.3); }
 
 .layout { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: clamp(24px, 5vw, 64px); align-items: start; padding-top: clamp(24px, 5vw, 56px); }
-.art { position: sticky; top: 88px; }
+.art { position: sticky; top: calc(88px + var(--safe-top)); }
 .art :deep(.poster) { border-radius: 20px; box-shadow: 0 30px 80px rgb(8 5 24 / 0.6); }
 
 .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }

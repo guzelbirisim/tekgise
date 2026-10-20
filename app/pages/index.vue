@@ -293,7 +293,7 @@ useHead({ title: computed(() => (f.state.value.q ? `${f.state.value.q} – tekgi
 
 .toolbar {
   position: sticky;
-  top: 64px;
+  top: calc(64px + var(--safe-top));
   z-index: 30;
   display: flex;
   align-items: center;
@@ -349,7 +349,7 @@ useHead({ title: computed(() => (f.state.value.q ? `${f.state.value.q} – tekgi
   /* On a phone the finer choices live in the filter sheet; the page keeps one row of categories and the days. */
   .controls .subs { display: none; }
   .earlier.filtered { display: none; }
-  .toolbar { top: 58px; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-block: 8px; }
+  .toolbar { top: calc(58px + var(--safe-top)); flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-block: 8px; }
   .total { margin-right: auto; }
   .total strong { font-size: 1.1rem; }
   .tools, .tools.alone { margin-left: 0; gap: 6px; }

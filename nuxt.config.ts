@@ -11,6 +11,12 @@ export default defineNuxtConfig({
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
         { name: 'theme-color', content: '#17132b' },
+        // Installed on an iPhone: opens full screen, with the status bar drawn over the header's own night colour.
+        { name: 'mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-title', content: 'tekgişe' },
+        { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' },
+        { name: 'format-detection', content: 'telephone=no' },
         { name: 'referrer', content: 'no-referrer' },
         { name: 'robots', content: 'noindex' },
       ],

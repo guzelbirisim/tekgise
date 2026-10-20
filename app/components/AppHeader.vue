@@ -9,6 +9,20 @@ const favorites = useFavorites()
 const alerts = useAlerts()
 const recent = useRecent()
 const mobile = useIsMobile()
+const install = useInstall()
+
+// The installed app has no browser back button, so the header carries one away from the home page.
+const showBack = computed(() => install.standalone.value && route.path !== '/')
+function back() {
+  if (window.history.state?.back) router.back()
+  else router.push('/')
+}
+
+// The count of new alert matches also shows on the home-screen icon, where the platform supports it.
+onMounted(() => {
+  if (!('setAppBadge' in navigator)) return
+  watch(alerts.freshTotal, (n) => { (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {}) }, { immediate: true })
+})
 
 const text = ref(String(route.query.q ?? ''))
 const focused = ref(false)
@@ -55,6 +69,7 @@ const RECENT_ICON = { search: 'ph:clock-counter-clockwise-bold', artist: 'ph:use
 <template>
   <header class="bar">
     <div class="wrap row">
+      <button v-if="showBack" type="button" class="back" aria-label="Geri" @click="back"><Icon name="ph:caret-left-bold" /></button>
       <NuxtLink to="/" class="mark" aria-label="tekgişe ana sayfa"><Logo /></NuxtLink>
 
       <form class="search" role="search" @submit.prevent="search()">
@@ -129,9 +144,12 @@ const RECENT_ICON = { search: 'ph:clock-counter-clockwise-bold', artist: 'ph:use
   background: rgb(23 19 43 / 0.86);
   backdrop-filter: blur(14px) saturate(1.3);
   border-bottom: 1px solid rgb(51 43 92 / 0.7);
+  padding-top: var(--safe-top);
 }
 .row { display: flex; align-items: center; gap: clamp(8px, 2vw, 24px); min-height: 64px; }
 
+.back { flex: none; display: grid; place-items: center; width: 40px; height: 44px; margin-right: -6px; margin-left: -8px; border-radius: 12px; font-size: 1.25rem; color: var(--soluk); }
+.back:hover, .back:active { color: var(--bilet); background: var(--gece-2); }
 .mark { flex: none; display: block; transition: transform 0.25s var(--ease); }
 .mark:hover { transform: rotate(-2deg); }
 
@@ -199,7 +217,7 @@ const RECENT_ICON = { search: 'ph:clock-counter-clockwise-bold', artist: 'ph:use
 }
 @media (max-width: 720px) {
   .row { min-height: 58px; }
-  .hints { position: fixed; top: 62px; left: var(--gutter); right: var(--gutter); }
+  .hints { position: fixed; top: calc(62px + var(--safe-top)); left: var(--gutter); right: var(--gutter); }
   .hint .side { display: none; }
 }
 </style>
