@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fromSeller, fromTitle } from '../core/categories.ts'
 import { isPushService } from '../core/push.ts'
-import { cityOf, cleanTitle, districtOf, editDistance, fold, istanbulSide, namedDistrict, plainText, titleTokens, venueTokens } from '../core/text.ts'
+import { cityOf, cleanTitle, districtOf, editDistance, fold, istanbulSide, namedDistrict, plainText, tidy, titleTokens, venueTokens } from '../core/text.ts'
 
 describe('fold', () => {
   it('treats Turkish and ASCII spellings alike', () => {
@@ -126,5 +126,13 @@ describe('push subscriptions', () => {
     expect(isPushService('https://fcm.googleapis.com.evil.example/x')).toBe(false)
     expect(isPushService('https://user@fcm.googleapis.com/x')).toBe(false)
     expect(isPushService('not a url')).toBe(false)
+  })
+})
+
+describe('character references', () => {
+  it('decodes valid ones and does not throw on ones outside Unicode', () => {
+    expect(tidy('Sezen Aks&#x131; &#305;')).toBe('Sezen Aksı ı')
+    expect(tidy('a &#99999999; b &#x110000; c')).toBe('a � b � c')
+    expect(plainText('<p>Uzun bir açıklama metni &#99999999; burada</p>')).toBe('Uzun bir açıklama metni � burada')
   })
 })

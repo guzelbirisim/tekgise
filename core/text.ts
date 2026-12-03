@@ -37,11 +37,14 @@ const ENTITIES: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '
  * invisible padding removed (no-break and zero-width spaces, the Hangul filler one seller pads names with) and
  * whitespace, newlines included, collapsed.
  */
+/** A numeric character reference as text; anything outside Unicode becomes U+FFFD instead of throwing. */
+const codePoint = (n: number) => (Number.isInteger(n) && n >= 0 && n <= 0x10FFFF ? String.fromCodePoint(n) : '�')
+
 export function tidy(raw: string | null | undefined): string {
   let s = raw ?? ''
   for (let i = 0; i < 2 && /&(#\d+|#x[\da-f]+|[a-z]+);/i.test(s); i++) {
     s = s.replace(/&(#\d+|#x[\da-f]+|[a-z]+);/gi, (m, e: string) => e[0] === '#'
-      ? String.fromCodePoint(e[1]?.toLowerCase() === 'x' ? Number.parseInt(e.slice(2), 16) : Number(e.slice(1)))
+      ? codePoint(e[1]?.toLowerCase() === 'x' ? Number.parseInt(e.slice(2), 16) : Number(e.slice(1)))
       : ENTITIES[e.toLowerCase()] ?? m)
   }
   return s.replace(/[\u00A0\u2000-\u200B\u202F\u3164\uFEFF]/g, ' ').replace(/\s+/g, ' ').trim()
@@ -122,7 +125,7 @@ export function plainText(html: string | null | undefined): string | null {
     .replace(/<\s*(br|\/p|\/div|\/li|\/h\d)\s*\/?>/gi, '\n')
     .replace(/<[^>]+>/g, '')
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, '\'').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#(\d+);/g, (_, n) => codePoint(Number(n)))
     .replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim()
   return text.length >= 20 ? text : null
 }
