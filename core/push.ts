@@ -51,7 +51,7 @@ export async function pushTo(profile: string, message: PushMessage): Promise<num
   if (!subs.length) return 0
   const keys = vapid()
   // The contact a push service can reach if this server misbehaves; the site's own address serves.
-  const subject = process.env.TEKGISE_URL?.startsWith('https://') ? process.env.TEKGISE_URL : 'https://tekgise.bdinc.dev'
+  const subject = process.env.TEKGISE_URL?.startsWith('https://') ? process.env.TEKGISE_URL : 'https://tekgise.guzelbirisim.com'
   let delivered = 0
   for (const s of subs) {
     if (!isPushService(s.endpoint)) { drop(s.endpoint); continue }
