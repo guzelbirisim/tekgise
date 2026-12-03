@@ -4,7 +4,7 @@ import { load } from 'cheerio'
 import type { Connector } from './connectors.ts'
 import type { Listing } from './db.ts'
 import { fetchJson, fetchText, jsonLd } from './http.ts'
-import { cityOf, localIso, nowLocal } from './text.ts'
+import { cityOf, districtOf, localIso, nowLocal } from './text.ts'
 
 const num = (v: unknown) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v))
 const coord = (v: unknown) => num(v) || null
@@ -77,7 +77,7 @@ const mobilet: Connector = {
     }
     return { rows: future([...rows.values()]) }
   },
-  async detail(eventKey, stub) {
+  async detail(eventKey, stub, known = []) {
     const html = await fetchText(mobiletUrl(eventKey))
     const next = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)
     if (!next) return []
@@ -99,8 +99,10 @@ const mobilet: Connector = {
       performers: (a.artists?.data ?? []).map((p: any) => p.attributes?.artistName ?? p.attributes?.name).filter(Boolean),
       image: a.eventHorizontalImage?.data?.attributes?.url ?? a.eventVerticalImage?.data?.attributes?.url ?? stub?.image ?? null,
     }
-    const starts = new Set<string>((a.eventDates ?? []).filter((d: any) => d.eventStartDate).map((d: any) => localIso(d.eventStartDate)))
-    return future([...starts].map(startsAt => ({ ...base, sourceId: `${eventKey}:${startsAt}`, startsAt }) satisfies Listing))
+    // The page lists only the first ten dates, often all past for a workshop that runs every day; the search call has them all.
+    const starts = new Set<string>([...(a.eventDates ?? []).filter((d: any) => d.eventStartDate).map((d: any) => localIso(d.eventStartDate)), ...known.map(k => k.startsAt)])
+    // One ticket list serves every date, so with several dates the price is the series', not a session's.
+    return future([...starts].map(startsAt => ({ ...base, seriesPrice: starts.size > 1, sourceId: `${eventKey}:${startsAt}`, startsAt }) satisfies Listing))
   },
 }
 
@@ -115,26 +117,33 @@ const biletimgo: Connector = {
   source: 'biletimgo',
   label: 'BiletimGO',
   async list() {
-    // The calendar page carries every upcoming event in one response, grouped into month tabs. It has the day but not the hour.
-    const $ = load(await fetchText(`${BILETIMGO}/etkinlik-takvimi`))
+    // The calendar fills itself month by month from a JSON endpoint, nine events a page, each with its start time and address.
     const rows = new Map<string, Listing>()
-    $('li.etkkutu').each((_, el) => {
-      const card = $(el)
-      const href = card.find('a[href*="etkinlik/"]').first().attr('href') ?? ''
-      const id = href.match(/-(\d+)\/?$/)?.[1]
-      const month = TR_MONTHS.indexOf(card.find('.date .month').text().trim().toLocaleLowerCase('tr')) + 1
-      const day = Number(card.find('.date .day').text()), year = Number(card.find('.date .year').text())
-      const info = card.find('.info p').first()
-      const venue = info.find('span').text().replace(/\s+/g, ' ').trim()
-      const title = info.clone().children().remove().end().text().replace(/\s+/g, ' ').trim()
-      if (!id || !month || !day || !year || !title) return
-      const img = card.find('img').attr('src')
-      rows.set(id, {
-        source: 'biletimgo', sourceId: id, eventKey: id, url: new URL(href, `${BILETIMGO}/`).href,
-        title, startsAt: `${year}-${pad(month)}-${pad(day)}T00:00`, venue, city: cityOf(venue),
-        image: img ? new URL(img, `${BILETIMGO}/`).href : null,
-      })
-    })
+    const now = new Date()
+    for (let m = 0; m < 13; m++) {
+      const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + m, 1)).toISOString().slice(0, 7)
+      for (let page = 1; page <= 200; page++) {
+        const j = await fetchJson(`${BILETIMGO}/etk-tkvm-post-rsc`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded; charset=UTF-8', 'x-requested-with': 'XMLHttpRequest', 'accept': 'application/json' },
+          body: new URLSearchParams({ takvimlistele: '1', ay: month, sayfa: String(page) }),
+        })
+        if (j.success !== true) throw new Error(`biletimgo calendar: ${j.message ?? 'no success flag'}`)
+        for (const e of j.events ?? []) {
+          const id = String(e.id ?? ''), title = plain(e.baslik), slug = String(e.seourl ?? '')
+          if (!id || !title || !e.baslangic_stamp) continue
+          const venue = plain(e.mekan), address = plain(e.adres)
+          rows.set(`${id}|${e.tarih_id ?? 0}`, {
+            source: 'biletimgo', sourceId: e.tarih_id ? `${id}:${e.tarih_id}` : id, eventKey: id,
+            url: `${BILETIMGO}/${e.tip === 'takvimli' ? 'takvimli-etkinlik' : 'etkinlik'}/${slug}-${id}`,
+            title, startsAt: localIso(Number(e.baslangic_stamp) * 1000), venue, city: cityOf(address) ?? cityOf(venue),
+            srcCat: plain(e.kategori_adi) || null, district: districtOf(address.split(' - ').at(-1)),
+            image: e.resim ? new URL(String(e.resim), `${BILETIMGO}/`).href : null,
+          })
+        }
+        if (!j.has_more) break
+      }
+    }
     return { rows: future([...rows.values()]) }
   },
   async detail(eventKey, stub) {
@@ -150,6 +159,8 @@ const biletimgo: Connector = {
       : text && TR_MONTHS.includes(text[1]!) ? `${text[3]}-${pad(TR_MONTHS.indexOf(text[1]!) + 1)}-${pad(text[2]!)}T${pad(text[4]!)}:${text[5]}` : null
     const title = plain(ev?.name) || stub?.title
     if (!startsAt || !title) return []
+    // A workshop's page keeps showing its first date after it has passed; the calendar has the date this listing is for.
+    const when = stub && !stub.startsAt.endsWith('T00:00') && stub.startsAt.slice(0, 10) >= nowLocal().slice(0, 10) ? stub.startsAt : startsAt
     const pin = $('.fa-map-marker-alt').closest('.bilgikutu').find('.yaziboyut')
     const address = pin.clone().children().remove().end().text().replace(/\s+/g, ' ').trim()
     const boxes = $('.biletkutu')
@@ -157,13 +168,14 @@ const biletimgo: Connector = {
     const canonical = $('link[rel="canonical"]').attr('href')
     return future([{
       source: 'biletimgo', sourceId: eventKey, eventKey, url: canonical?.includes(`-${eventKey}`) ? canonical : stub?.url ?? `${BILETIMGO}/etkinlik/e-${eventKey}`,
-      title, startsAt,
+      title, startsAt: when,
       venue: plain(ev?.location?.name) || pin.find('.etkilikbilgibaslik').text().replace(/\s+/g, ' ').trim() || stub?.venue || '',
       city: cityOf(ev?.location?.address?.addressLocality) ?? cityOf(address) ?? stub?.city ?? null,
       priceMin: prices.length ? Math.min(...prices) : null, priceMax: prices.length ? Math.max(...prices) : null,
       // Sold out only when ticket types are shown and none of them can be bought.
       soldOut: boxes.length > 0 && boxes.find('a.satinalbuton').length === 0,
-      srcCat: field('Kategori') || null,
+      srcCat: field('Kategori') || stub?.srcCat || null,
+      district: districtOf(address) ?? stub?.district ?? null,
       image: [ev?.image].flat()[0] ?? $('meta[property="og:image"]').attr('content') ?? stub?.image ?? null,
     }])
   },

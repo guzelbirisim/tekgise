@@ -1,8 +1,11 @@
 // Text normalisation shared by the connectors, the matcher and search.
+import { ISTANBUL_DISTRICTS, ISTANBUL_NEIGHBOURHOODS, sideOfDistrict } from './istanbul.ts'
 
 /** Lower-case with Turkish rules and fold Turkish letters to ASCII, so "İSTANBUL", "istanbul" and "Istanbul" compare equal. */
 export function fold(s: string | null | undefined): string {
   return (s ?? '')
+    // Some sellers send decomposed letters ("s" + combining cedilla); compose them first.
+    .normalize('NFC')
     .replace(/İ/g, 'i').replace(/I/g, 'i')
     .toLowerCase()
     .replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c')
@@ -26,6 +29,23 @@ export function titleTokens(s: string): string[] {
   return squeezed ? [squeezed] : []
 }
 export const venueTokens = (s: string) => fold(s).split(' ').filter(t => t.length > 1 && !VENUE_FILLER.has(t))
+
+const ENTITIES: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ' }
+
+/**
+ * A seller's name for a show or a hall as plain text: HTML entities decoded (some arrive encoded twice, "&amp;amp;"),
+ * invisible padding removed (no-break and zero-width spaces, the Hangul filler one seller pads names with) and
+ * whitespace, newlines included, collapsed.
+ */
+export function tidy(raw: string | null | undefined): string {
+  let s = raw ?? ''
+  for (let i = 0; i < 2 && /&(#\d+|#x[\da-f]+|[a-z]+);/i.test(s); i++) {
+    s = s.replace(/&(#\d+|#x[\da-f]+|[a-z]+);/gi, (m, e: string) => e[0] === '#'
+      ? String.fromCodePoint(e[1]?.toLowerCase() === 'x' ? Number.parseInt(e.slice(2), 16) : Number(e.slice(1)))
+      : ENTITIES[e.toLowerCase()] ?? m)
+  }
+  return s.replace(/[\u00A0\u2000-\u200B\u202F\u3164\uFEFF]/g, ' ').replace(/\s+/g, ' ').trim()
+}
 
 /** Tidy a seller's title for display: drop "| İstanbul" tails and shouting. */
 export function cleanTitle(raw: string): string {
@@ -69,20 +89,31 @@ export function cityOf(raw: string | null | undefined): string | null {
   return null
 }
 
-const ISTANBUL_DISTRICTS = ['Adalar', 'Arnavutköy', 'Ataşehir', 'Avcılar', 'Bağcılar', 'Bahçelievler', 'Bakırköy', 'Başakşehir', 'Bayrampaşa', 'Beşiktaş', 'Beykoz', 'Beylikdüzü', 'Beyoğlu', 'Büyükçekmece', 'Çatalca', 'Çekmeköy', 'Esenler', 'Esenyurt', 'Eyüpsultan', 'Fatih', 'Gaziosmanpaşa', 'Güngören', 'Kadıköy', 'Kağıthane', 'Kartal', 'Küçükçekmece', 'Maltepe', 'Pendik', 'Sancaktepe', 'Sarıyer', 'Silivri', 'Sultanbeyli', 'Sultangazi', 'Şile', 'Şişli', 'Tuzla', 'Ümraniye', 'Üsküdar', 'Zeytinburnu']
-const DISTRICT_BY_FOLD = new Map<string, string>([...ISTANBUL_DISTRICTS.map(n => [fold(n), n] as const), ['eyup', 'Eyüpsultan']])
+const DISTRICT_BY_FOLD = new Map<string, string>([...Object.values(ISTANBUL_DISTRICTS).flat().map(n => [fold(n), n] as const), ['eyup', 'Eyüpsultan']])
+const NEIGHBOURHOOD_BY_FOLD = new Map(Object.entries(ISTANBUL_NEIGHBOURHOODS))
 
-/** The İstanbul district named in an address such as "Maslak, Büyükdere Cd. No: 263, 34475 SARIYER/İstanbul". Last mention wins. */
-export function districtOf(...texts: (string | null | undefined)[]): string | null {
+function lastMention(names: Map<string, string>, texts: (string | null | undefined)[]): string | null {
   for (const text of texts) {
     const words = fold(text).split(' ')
     for (let i = words.length - 1; i >= 0; i--) {
-      const hit = DISTRICT_BY_FOLD.get(words[i]!)
+      const hit = names.get(words[i]!)
       if (hit) return hit
     }
   }
   return null
 }
+
+/**
+ * The İstanbul district named in an address or venue name, such as "Maslak, Büyükdere Cd. No: 263, 34475 SARIYER/İstanbul".
+ * Last mention wins, and a district name wins over a neighbourhood ("Bostancı" → Kadıköy). Only meaningful for
+ * venues already known to be in İstanbul: some neighbourhood names exist in other cities too.
+ */
+export function districtOf(...texts: (string | null | undefined)[]): string | null {
+  return lastMention(DISTRICT_BY_FOLD, texts) ?? lastMention(NEIGHBOURHOOD_BY_FOLD, texts)
+}
+
+/** Only real district names, which are safe to take as proof that a venue is in İstanbul. */
+export const namedDistrict = (...texts: (string | null | undefined)[]) => lastMention(DISTRICT_BY_FOLD, texts)
 
 /** Sellers' descriptions arrive as HTML; this keeps the words and the paragraph breaks. */
 export function plainText(html: string | null | undefined): string | null {
@@ -117,8 +148,26 @@ export function editDistance(a: string, b: string, max: number): number {
   return prev[b.length]!
 }
 
-/** Which side of the Bosphorus an İstanbul venue is on, from its longitude. Rough, but right for nearly every venue. */
-export const istanbulSide = (lon: number | null | undefined) => (lon == null ? null : lon < 29.03 ? 'Avrupa' : 'Anadolu')
+// The Bosphorus, south to north, as [latitude, longitude] points along the middle of the water. South of the first
+// point the strait opens into the Marmara, where everything east of the old city is the Asian shore.
+const BOSPHORUS: [number, number][] = [[41.0, 28.995], [41.025, 29.005], [41.045, 29.025], [41.07, 29.045], [41.085, 29.058], [41.11, 29.062], [41.14, 29.075], [41.18, 29.085], [41.23, 29.13]]
+
+/** The strait's longitude at a latitude, by straight lines between the points above. */
+function bosphorusAt(lat: number): number {
+  if (lat <= BOSPHORUS[0]![0]) return BOSPHORUS[0]![1]
+  for (let i = 1; i < BOSPHORUS.length; i++) {
+    const [la, lo] = BOSPHORUS[i]!, [pla, plo] = BOSPHORUS[i - 1]!
+    if (lat <= la) return plo + (lo - plo) * (lat - pla) / (la - pla)
+  }
+  return BOSPHORUS.at(-1)![1]
+}
+
+/**
+ * Which side of the Bosphorus an İstanbul venue is on: from its district when known, else from where it lies against
+ * the strait. A single longitude cutoff put Kadıköy (29.02) in Europe and Sarıyer (29.05) in Asia.
+ */
+export const istanbulSide = (lat: number | null | undefined, lon: number | null | undefined, district?: string | null) =>
+  sideOfDistrict(district) ?? (lat == null || lon == null ? null : lon < bosphorusAt(lat) ? 'Avrupa' : 'Anadolu')
 
 /** "2026-10-17T21:00" in Europe/Istanbul for a Date or epoch. */
 export function localIso(d: Date | number | string): string {

@@ -50,8 +50,40 @@ beforeAll(() => {
   put(listing('biletix', 'bx6', 'Winnie The Pooh', { srcCat: 'tiyatro$FAMILY', venue: 'HOP Sahne - Bakırköy', lat: 40.979, lon: 28.873, startsAt: `${D}T13:00` }))
   put(listing('passo', 'winnie/1', 'Winnie The Pooh', { venue: 'House Of Performance - İstanbul', lat: 0, lon: 0, startsAt: `${D}T13:00` }))
 
+  // A play on two dates: one seller prices each date, the other gives one price for both (the cheaper date's).
+  applyDetail('bubilet', '/istanbul/etkinlik/hamlet', [
+    listing('bubilet', '/istanbul/etkinlik/hamlet', 'Hamlet', { srcCat: 'Tiyatro', venue: 'Harbiye Muhsin Ertuğrul', startsAt: `${D}T20:00`, priceMin: 1500, sourceId: 'h1' }),
+    listing('bubilet', '/istanbul/etkinlik/hamlet', 'Hamlet', { srcCat: 'Tiyatro', venue: 'Harbiye Muhsin Ertuğrul', startsAt: `${day(11)}T20:00`, priceMin: 900, sourceId: 'h2' }),
+  ])
+  applyDetail('mobilet', '77', [
+    listing('mobilet', '77', 'Hamlet', { venue: 'Harbiye Muhsin Ertuğrul', startsAt: `${D}T20:00`, priceMin: 900, seriesPrice: true, sourceId: 'm1' }),
+    listing('mobilet', '77', 'Hamlet', { venue: 'Harbiye Muhsin Ertuğrul', startsAt: `${day(11)}T20:00`, priceMin: 900, seriesPrice: true, sourceId: 'm2' }),
+  ])
+
+  // A generic stand-up night: one catalogue entry with a wrong hall touches two clubs on two nights. The clubs stay apart.
+  applyDetail('biletinial', 'stand-up/gecesi', [1, 2].map(n => listing('biletinial', 'stand-up/gecesi', 'Stand Up Gecesi', { srcCat: 'stand-up', venue: 'Sahne Zero', lat: null, lon: null, startsAt: `${day(11 + n)}T20:30`, priceMin: null, sourceId: `sg${n}` })))
+  put(listing('bubilet', '/istanbul/etkinlik/sug-kadikoy', 'Stand Up Gecesi', { srcCat: 'Stand Up', venue: 'Corner Kadıköy', lat: 40.99, lon: 29.03, startsAt: `${day(12)}T20:30` }))
+  put(listing('bubilet', '/istanbul/etkinlik/sug-taksim', 'Stand Up Gecesi', { srcCat: 'Stand Up', venue: 'Efsahne Beyoğlu', lat: 41.035, lon: 28.977, startsAt: `${day(13)}T20:30` }))
+
+  // Two sellers, one concert, an hour apart on paper.
+  put(listing('biletix', 'bx7', 'Oi Va Voi', { srcCat: 'rock$MUSIC', venue: 'Salon İKSV', lat: 41.031, lon: 28.979, startsAt: `${day(14)}T21:00` }))
+  put(listing('bubilet', '/istanbul/etkinlik/oi-va-voi', 'Oi Va Voi', { srcCat: 'Konser', venue: 'Salon İKSV', lat: 41.031, lon: 28.979, startsAt: `${day(14)}T22:00`, priceMin: 800 }))
+
+  // Passo's lowest category may be sold out; Bubilet's price is the cheapest ticket still on sale.
+  put(listing('bubilet', '/istanbul/etkinlik/nutcracker', 'Nutcracker', { srcCat: 'Bale', venue: 'Zorlu PSM', lat: 41.067, lon: 29.017, startsAt: `${day(15)}T14:30`, priceMin: 3495 }))
+  put(listing('passo', 'nutcracker/1', 'Nutcracker', { venue: 'Zorlu PSM', lat: 0, lon: 0, startsAt: `${day(15)}T14:30`, priceMin: 1495 }))
+
+  // Passo gives every date of a play its own page; at one hall they are one event. The same play elsewhere is not.
+  put(listing('passo', 'ana/1', 'Ana', { venue: 'Kadıköy Haldun Taner Sahnesi', lat: 40.99, lon: 29.024, startsAt: `${day(16)}T20:30` }))
+  put(listing('passo', 'ana/2', 'Ana', { venue: 'Kadıköy Haldun Taner Sahnesi', lat: 40.99, lon: 29.024, startsAt: `${day(17)}T20:30` }))
+  put(listing('passo', 'ana/3', 'Ana', { venue: 'Harbiye Muhsin Ertuğrul Sahnesi', lat: 41.046, lon: 28.989, startsAt: `${day(18)}T20:30` }))
+
+  // A season ticket is not a show; a hall typed without decimal points still has a place.
+  put(listing('passo', 'kombine/1', 'Fenerbahçe Basketbol 2026-2027 Sezonu Kombine', { venue: 'Ülker Spor ve Etkinlik Salonu', startsAt: `${day(20)}T17:00` }))
+  put(listing('mobilet', '409', 'Kadıköy Komedi Gecesi', { venue: 'Vohu Sahne', lat: 409902813085199, lon: 29026455583963970, startsAt: `${day(21)}T20:30` }))
+
   // A museum open every day for three weeks.
-  applyDetail('biletix', 'muze', Array.from({ length: 21 }, (_, i) => listing('biletix', 'muze', 'Kum Heykel Müzesi', { srcCat: 'muze$OTHER', city: 'Antalya', venue: 'Lara', startsAt: `${day(1 + i)}T10:00`, sourceId: `muze-${i}` })))
+  applyDetail('biletix', 'muze', Array.from({ length: 21 }, (_, i) => listing('biletix', 'muze', 'Kum Heykel Müzesi', { srcCat: 'muze$OTHER', city: 'Antalya', venue: 'Lara', lat: 36.85, lon: 30.85, startsAt: `${day(1 + i)}T10:00`, sourceId: `muze-${i}` })))
   build()
 })
 
@@ -89,6 +121,49 @@ describe('build', () => {
     expect(offers.find((o: any) => o.source === 'bubilet')!.suspect).toBe(0)
   })
 
+  it('never compares one seller\'s price for all dates with another seller\'s price for one date', () => {
+    const id = eventOf('mobilet', '77')
+    expect(eventOf('bubilet', '/istanbul/etkinlik/hamlet')).toBe(id)
+    const e = getEvent(id)!
+    expect(e.event.saving).toBeNull()
+    expect(e.event.priceMin).toBe(900)
+    expect(e.offers.filter((o: any) => o.source === 'mobilet').every((o: any) => o.seriesPrice === 1)).toBe(true)
+  })
+
+  it('never puts two of one seller\'s halls into one event', () => {
+    expect(eventOf('bubilet', '/istanbul/etkinlik/sug-kadikoy')).not.toBe(eventOf('bubilet', '/istanbul/etkinlik/sug-taksim'))
+  })
+
+  it('lines up sellers that give different hours for the same show and compares their prices', () => {
+    const id = eventOf('biletix', 'bx7')
+    expect(eventOf('bubilet', '/istanbul/etkinlik/oi-va-voi')).toBe(id)
+    const { event, offers } = getEvent(id)!
+    expect(event.sessions).toBe(1)
+    expect(event.saving).toBe(200)
+    expect(new Set(offers.map((o: any) => o.session))).toEqual(new Set([`${day(14)}T21:00`]))
+  })
+
+  it('never counts a price-list minimum as the cheaper side', () => {
+    const id = eventOf('bubilet', '/istanbul/etkinlik/nutcracker')
+    expect(eventOf('passo', 'nutcracker/1')).toBe(id)
+    const { event, offers } = getEvent(id)!
+    expect(event.saving).toBeNull()
+    expect(offers.find((o: any) => o.source === 'passo')!.listPrice).toBe(1)
+  })
+
+  it('joins one seller\'s pages for the dates of one show at one hall', () => {
+    expect(eventOf('passo', 'ana/2')).toBe(eventOf('passo', 'ana/1'))
+    expect(eventOf('passo', 'ana/3')).not.toBe(eventOf('passo', 'ana/1'))
+    expect(getEvent(eventOf('passo', 'ana/1'))!.event.sessions).toBe(2)
+  })
+
+  it('leaves season tickets out and repairs coordinates typed without a decimal point', () => {
+    expect(db().prepare(`select event_id from listings where event_key = 'kombine/1'`).get()).toEqual({ event_id: null })
+    const { event } = getEvent(eventOf('mobilet', '409'))!
+    expect(event.lat).toBeCloseTo(40.99, 2)
+    expect(event.side).toBe('Anadolu')
+  })
+
   it('ignores placeholder performers', () => {
     expect(getEvent(eventOf('bubilet', '/ankara/etkinlik/oyun'))!.artists).toEqual([])
     expect(db().prepare(`select count(*) n from artists where slug = 'sanatci'`).get()).toEqual({ n: 0 })
@@ -115,7 +190,7 @@ describe('build', () => {
 describe('search', () => {
   it('filters by city and category with matching facet counts', () => {
     const r = searchEvents({ cities: ['İstanbul'], cats: ['konser'] })
-    expect(r.items.map((e: any) => e.title).sort()).toEqual(['Duman', 'Duman', 'Teoman'].sort())
+    expect(r.items.map((e: any) => e.title).sort()).toEqual(['Duman', 'Duman', 'Oi Va Voi', 'Teoman'].sort())
     expect(r.facets.cities.find(c => c.value === 'İzmir')?.count).toBe(1)
   })
 

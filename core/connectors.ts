@@ -1,6 +1,4 @@
 // One connector per seller. Each turns the seller's own format into Listing rows.
-// The request shapes were worked out in research/05-probe-results.md.
-import { load } from 'cheerio'
 import type { Listing } from './db.ts'
 import { fetchJson, fetchText, jsonLd, sitemapUrls } from './http.ts'
 import { cityOf, districtOf, localIso, nowLocal, plainText } from './text.ts'
@@ -10,8 +8,11 @@ export interface Connector {
   label: string
   /** Cheap pass over the whole catalogue: rows, or only event keys when the seller has no listing data. */
   list(): Promise<{ rows?: Listing[], keys?: string[], detailed?: boolean }>
-  /** Expensive pass for one event: every session with price and coordinates. */
-  detail?(eventKey: string, stub: Listing | null): Promise<Listing[]>
+  /**
+   * Expensive pass for one event: every session with price and coordinates. `known` holds the event's current rows,
+   * for sellers whose event page shows fewer dates than their catalogue.
+   */
+  detail?(eventKey: string, stub: Listing | null, known?: Listing[]): Promise<Listing[]>
 }
 
 const num = (v: unknown) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v))
@@ -204,7 +205,8 @@ const biletinial: Connector = {
             rows.set(sourceId, {
               source: 'biletinial', sourceId, eventKey: path, url: `https://biletinial.com/tr-tr/${path}`,
               title: e.name.trim(), startsAt: s.slice(0, 16), venue: e.saloonName ?? '', city: cityOf(e.cityName),
-              priceMin: num(e.minTicketAmount) || null, srcCat: label, image: e.imageUrl ? BILETINIAL_IMG + e.imageUrl : null,
+              // The catalogue gives one lowest price for all of the show's dates.
+              priceMin: num(e.minTicketAmount) || null, seriesPrice: true, srcCat: label, image: e.imageUrl ? BILETINIAL_IMG + e.imageUrl : null,
             })
           }
         }
@@ -215,37 +217,28 @@ const biletinial: Connector = {
   },
   async detail(eventKey, stub) {
     if (!stub) return []
-    const $ = load(await fetchText(stub.url))
-    const rows: Listing[] = []
-    $('[itemtype$="schema.org/Event"]').each((i, el) => {
-      const block = $(el)
-      const startsAt = block.find('[itemprop="startDate"]').attr('content')?.slice(0, 16)
-      if (!startsAt) return
-      let venue = block.find('[itemprop="location"]').attr('title') ?? ''
-      let city = stub.city
-      try {
-        const tip = JSON.parse(block.find('[data-ticketprices]').attr('data-ticketprices') ?? '{}')
-        const [name, place] = String(tip.venue_name ?? '').split(/,\s*(?=[^,]*$)/)
-        venue = venue || name || ''
-        city = cityOf(place) ?? city
-      }
-      catch { /* tooltip JSON is optional */ }
-      const price = num(block.find('[itemprop="price"]').attr('content')?.replace(/\./g, '').replace(',', '.'))
-      const availability = block.find('[itemprop="availability"]').attr('content') ?? ''
-      const address = block.find('[itemprop="streetAddress"]').attr('content')
-      rows.push({
+    // Each seance is one schema.org Event in the page's JSON-LD (the page used to carry them as microdata).
+    const sessions = jsonLd(await fetchText(stub.url)).filter(x => x['@type'] === 'Event' && x.startDate)
+    return future(sessions.map((e, i): Listing => {
+      const place = e.location ?? {}
+      const offer = [e.offers].flat()[0] ?? {}
+      const startsAt = localIso(e.startDate)
+      const venue = String(place.name ?? stub.venue).replace(/[./\s]+$/, '').trim()
+      return {
         ...stub,
         sourceId: `${eventKey}|${venue}|${startsAt}|${i}`,
-        title: block.find('[itemprop="name"]').first().attr('content')?.trim() || stub.title,
-        startsAt, venue, city,
-        lat: num(block.find('[itemprop="latitude"]').attr('content')), lon: num(block.find('[itemprop="longitude"]').attr('content')),
-        priceMin: price || null, soldOut: /SoldOut|OutOfStock/i.test(availability) || /tükendi/i.test(block.find('button, mark').text()),
-        district: districtOf(address), description: plainText(block.find('[itemprop="description"]').attr('content')),
-        performers: block.find('[itemprop="performer"]').map((_, p) => $(p).attr('content')).get().filter(Boolean).slice(0, 6),
-        image: block.find('[itemprop="image"]').attr('content') ?? stub.image,
-      })
-    })
-    return future(rows)
+        title: String(e.name ?? '').trim() || stub.title,
+        startsAt, venue,
+        city: cityOf(place.address?.addressLocality) ?? cityOf(place.address?.streetAddress) ?? stub.city,
+        lat: num(place.geo?.latitude), lon: num(place.geo?.longitude),
+        priceMin: num(offer.price ?? offer.lowPrice) || null, priceMax: num(offer.highPrice) || null, seriesPrice: false,
+        soldOut: /SoldOut|OutOfStock/i.test(offer.availability ?? ''),
+        district: districtOf(place.address?.streetAddress),
+        description: plainText(e.description) ?? stub.description,
+        performers: [e.performer].flat().filter(Boolean).map((p: any) => String(p.name ?? p).trim()).filter(Boolean).slice(0, 6),
+        image: [e.image].flat()[0] ?? stub.image,
+      }
+    }))
   },
 }
 
@@ -270,6 +263,8 @@ const bubilet: Connector = {
     return future(sessions.filter(s => s.startDate).map((s, i) => {
       const place = s.location ?? ev.location ?? {}
       const offer = s.offers ?? ev.offers ?? {}
+      // A session without its own price falls back to the event's lowest, which may belong to another date.
+      const ownPrice = sessions.length === 1 || (s.offers?.price ?? s.offers?.lowPrice) != null
       const sessionId = String(offer.url ?? '').match(/\/seans\/(\d+)/)?.[1]
       return {
         source: 'bubilet', sourceId: sessionId ?? `${eventKey}#${i}`, eventKey,
@@ -277,7 +272,7 @@ const bubilet: Connector = {
         title: ev.name.trim(), startsAt: localIso(s.startDate), venue: (place.name ?? '').trim(),
         city: cityOf(place.address?.addressLocality) ?? cityOf(eventKey.split('/')[1]?.replace(/-/g, ' ')),
         lat: num(place.geo?.latitude), lon: num(place.geo?.longitude),
-        priceMin: num(offer.price ?? offer.lowPrice ?? ev.offers?.lowPrice), priceMax: num(offer.highPrice ?? ev.offers?.highPrice),
+        priceMin: num(offer.price ?? offer.lowPrice ?? ev.offers?.lowPrice), priceMax: num(offer.highPrice ?? ev.offers?.highPrice), seriesPrice: !ownPrice,
         soldOut: /SoldOut|OutOfStock/i.test(offer.availability ?? ''),
         srcCat: crumb ?? null,
         performers: [ev.performer].flat().filter(Boolean).map((p: any) => p.name).filter(Boolean),

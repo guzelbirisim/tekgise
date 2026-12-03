@@ -77,7 +77,7 @@ export function eventIcs(id: string, startsAt: string | undefined, base: string)
   const d = db()
   const e = d.prepare('select id, title, venue, city, first_start from events where id = ?').get(id) as any
   if (!e) return null
-  const known = d.prepare('select 1 from listings where event_id = ? and starts_at = ?').get(id, startsAt ?? '')
+  const known = d.prepare('select 1 from listings where event_id = ? and coalesce(session, starts_at) = ?').get(id, startsAt ?? '')
   return calendar([vevent(e, known ? startsAt! : e.first_start, base)])
 }
 

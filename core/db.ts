@@ -2,6 +2,8 @@
 import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { fixCoords } from './places.ts'
+import { tidy } from './text.ts'
 
 /** One session of one event at one seller. */
 export interface Listing {
@@ -21,6 +23,8 @@ export interface Listing {
   /** Lira. */
   priceMin?: number | null
   priceMax?: number | null
+  /** The price is the seller's one figure for every date of the event, not this session's own: never compare it session by session. */
+  seriesPrice?: boolean
   soldOut?: boolean
   srcCat?: string | null
   performers?: string[]
@@ -30,6 +34,12 @@ export interface Listing {
   /** The seller's own description, as plain text. */
   description?: string | null
 }
+
+/**
+ * Sellers whose lowest price comes from their full price list, sold-out categories included (Passo shows category
+ * availability only to signed-in buyers). Such a price may not be buyable, so it never counts as the cheaper side.
+ */
+export const LIST_PRICE_SOURCES = new Set(['passo'])
 
 const SCHEMA = `
 create table if not exists listings (
@@ -137,8 +147,13 @@ export function db(): DatabaseSync {
   if (columns.length && !columns.some(c => c.name === 'ongoing')) handle.exec('drop table events')
   handle.exec(SCHEMA)
   const listingColumns = (handle.prepare(`select name from pragma_table_info('listings')`).all() as { name: string }[]).map(c => c.name)
-  for (const [name, type] of [['district', 'text'], ['description', 'text'], ['suspect', 'integer not null default 0']] as const)
+  for (const [name, type] of [['district', 'text'], ['description', 'text'], ['suspect', 'integer not null default 0'], ['series_price', 'integer not null default 0'], ['session', 'text']] as const)
     if (!listingColumns.includes(name)) handle.exec(`alter table listings add column ${name} ${type}`)
+  // Rows stored before the flag existed: Biletinial's catalogue price and Mobilet's price list cover every date.
+  if (!listingColumns.includes('series_price')) {
+    handle.exec(`update listings set series_price = 1 where price_min is not null and ((source = 'biletinial' and detailed = 0)
+      or (source = 'mobilet' and event_key in (select event_key from listings where source = 'mobilet' group by 1 having count(*) > 1)))`)
+  }
   return handle
 }
 
@@ -159,11 +174,17 @@ export function tx<T>(fn: () => T): T {
 const now = () => new Date().toISOString()
 
 function insert(l: Listing, detailed: boolean) {
-  db().prepare(`insert or replace into listings (source, source_id, event_key, url, title, starts_at, venue, city, lat, lon, price_min, price_max, sold_out, src_cat, performers, image, detailed, last_seen, district, description)
-    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+  // Sellers' quirks are fixed once, here, so everything downstream sees clean values.
+  const place = fixCoords(l.lat, l.lon)
+  const where = place && place !== 'abroad' ? place : { lat: null, lon: null }
+  // A price under ₺5 is a placeholder (Mobilet lists some matches at ₺1), not a ticket.
+  const price = (p: number | null | undefined) => (p != null && p >= 5 ? p : null)
+  l = { ...l, title: tidy(l.title) || l.title, venue: tidy(l.venue), lat: where.lat, lon: where.lon, priceMin: price(l.priceMin), priceMax: price(l.priceMax) }
+  db().prepare(`insert or replace into listings (source, source_id, event_key, url, title, starts_at, venue, city, lat, lon, price_min, price_max, sold_out, src_cat, performers, image, detailed, last_seen, district, description, series_price)
+    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
     l.source, l.sourceId, l.eventKey, l.url, l.title, l.startsAt, l.venue ?? '', l.city ?? null, l.lat ?? null, l.lon ?? null,
     l.priceMin ?? null, l.priceMax ?? null, l.soldOut ? 1 : 0, l.srcCat ?? null, JSON.stringify(l.performers ?? []), l.image ?? null, detailed ? 1 : 0, now(),
-    l.district ?? null, l.description ? l.description.slice(0, 2400) : null,
+    l.district ?? null, l.description ? l.description.slice(0, 2400) : null, l.seriesPrice && l.priceMin != null ? 1 : 0,
   )
 }
 
@@ -245,15 +266,23 @@ export function applyDetail(source: string, eventKey: string, rows: Listing[], o
   })
 }
 
-/** Event keys to fetch next: never-fetched first (soonest events first), then the stalest. */
-export function detailQueue(source: string, max: number, refreshAfterHours = 72): string[] {
-  const cutoff = new Date(Date.now() - refreshAfterHours * 3600e3).toISOString()
-  return (db().prepare(`select event_key from fetches where source = ? and (fetched_at is null or fetched_at < ?)
-    order by fetched_at is not null, coalesce(sort_at, '9999'), fetched_at limit ?`).all(source, cutoff, max) as { event_key: string }[]).map(r => r.event_key)
+/**
+ * Event keys to fetch next: never-fetched first (soonest events first), then yesterday's failures, then the stalest.
+ * A failure is usually a passing hiccup at the seller, so it is tried again the next day instead of after three.
+ */
+export function detailQueue(source: string, max: number, refreshAfterHours = 72, retryAfterHours = 20): string[] {
+  const ago = (h: number) => new Date(Date.now() - h * 3600e3).toISOString()
+  return (db().prepare(`select event_key from fetches where source = ? and (fetched_at is null or fetched_at < ? or (ok = 0 and fetched_at < ?))
+    order by fetched_at is not null, ok = 1, coalesce(sort_at, '9999'), fetched_at limit ?`).all(source, ago(refreshAfterHours), ago(retryAfterHours), max) as { event_key: string }[]).map(r => r.event_key)
+}
+
+/** Every stored row of one seller event, for connectors that need the dates the catalogue gave. */
+export function rowsFor(source: string, eventKey: string): Listing[] {
+  return (db().prepare('select starts_at from listings where source = ? and event_key = ?').all(source, eventKey) as { starts_at: string }[]).map(r => ({ ...stubFor(source, eventKey)!, startsAt: r.starts_at }))
 }
 
 export function stubFor(source: string, eventKey: string): Listing | null {
   const r = db().prepare('select * from listings where source = ? and event_key = ? order by starts_at limit 1').get(source, eventKey) as any
   if (!r) return null
-  return { source: r.source, sourceId: r.source_id, eventKey: r.event_key, url: r.url, title: r.title, startsAt: r.starts_at, venue: r.venue, city: r.city, lat: r.lat, lon: r.lon, priceMin: r.price_min, priceMax: r.price_max, soldOut: !!r.sold_out, srcCat: r.src_cat, performers: JSON.parse(r.performers ?? '[]'), image: r.image, district: r.district, description: r.description }
+  return { source: r.source, sourceId: r.source_id, eventKey: r.event_key, url: r.url, title: r.title, startsAt: r.starts_at, venue: r.venue, city: r.city, lat: r.lat, lon: r.lon, priceMin: r.price_min, priceMax: r.price_max, soldOut: !!r.sold_out, srcCat: r.src_cat, performers: JSON.parse(r.performers ?? '[]'), image: r.image, district: r.district, description: r.description, seriesPrice: !!r.series_price }
 }

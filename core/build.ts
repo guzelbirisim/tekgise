@@ -2,14 +2,17 @@
 import { createHash } from 'node:crypto'
 import { CATEGORY_BY_ID, fromSeller, fromTitle } from './categories.ts'
 import type { Placed } from './categories.ts'
-import { db, tx } from './db.ts'
-import { cleanTitle, districtOf, fold, istanbulSide, km, nowLocal, slugify, titleTokens, venueTokens } from './text.ts'
+import { db, LIST_PRICE_SOURCES, tx } from './db.ts'
+import { fixCoords, settlePlace } from './places.ts'
+import { cityOf, cleanTitle, districtOf, fold, istanbulSide, km, namedDistrict, nowLocal, slugify, tidy, titleTokens, venueTokens } from './text.ts'
 
 interface Row {
   id: number, source: string, event_key: string, title: string, starts_at: string, venue: string, city: string | null
   lat: number | null, lon: number | null, price_min: number | null, price_max: number | null, sold_out: number
-  src_cat: string | null, performers: string, image: string | null, district: string | null, description: string | null
+  src_cat: string | null, performers: string, image: string | null, district: string | null, description: string | null, series_price: number
   tok: string[], vtok: string[], acronyms: string[], minutes: number, group: number, cat: string | null, suspect: boolean
+  /** The session this row belongs to once sellers' differing hours for one show are lined up: the start time shown for it. */
+  session: string
 }
 
 // Which seller's poster and title to prefer when several have the event.
@@ -19,10 +22,14 @@ const MAX_MINUTES_APART = 90
 const MAX_KM_APART = 1.2
 // "Performers" that are placeholders or organisers rather than an act.
 const NOT_AN_ARTIST = /^(sanatci|sanatcilar|cesitli|muhtelif|various|bubilet|biletix|passo|tba|surpriz)\b|\b(etkinlikleri|konserleri|organizasyon|organizasyonu|produksiyon|production|productions|yapim|events|entertainment|ajans)$/
+// Theatre companies, halls, museums, tour operators and season names that sellers put in the performer field.
+const A_PLACE_OR_COMPANY = /\b(tiyatro\w*|sahne\w*|muze\w*|turlari|salonu|festivali|oyunlari|kulubu|akademi\w*|atolye\w*|merkezi|etkinlikleri|organizasyon\w*|sezon|20\d\d)\b/
 // Categories where an event's title is usually just the act's name.
 const TITLE_IS_ARTIST = new Set(['konser', 'standup', 'parti', 'festival'])
 // One act cannot be on two stages at once, so for these a matching name and hour is enough even when sellers disagree on the hall.
 const ONE_ACT = new Set(['konser', 'standup'])
+// Things sellers list that are not a show: season tickets, gift points.
+const NOT_AN_EVENT = /\b(kombine\w*|sezon kart\w*|bipuan|hediye ceki|gift card)\b/
 // A seller's price this far below the others for the same session is almost never the same ticket.
 const SUSPECT_RATIO = 0.35
 
@@ -52,12 +59,75 @@ const sameAct = (a: Row, b: Row) =>
   && Math.abs(a.minutes - b.minutes) <= 30
   && !!a.city && a.city === b.city
 
-const sameSession = (a: Row, b: Row) =>
+/** `loose` also accepts one act at the same hour when sellers disagree on the hall; strict matches are made first. */
+const sameSession = (a: Row, b: Row, loose: boolean) =>
   a.source !== b.source
   && Math.abs(a.minutes - b.minutes) <= MAX_MINUTES_APART
   && (!a.city || !b.city || a.city === b.city)
   && sameTitle(a, b)
-  && (sameVenue(a, b) || sameAct(a, b))
+  && (sameVenue(a, b) || (loose && sameAct(a, b)))
+
+/**
+ * One seller naming its own halls: stricter than `sameVenue`, which lets a shared word win across sellers. Here a shared
+ * word is often only the chain or the district ("Jolly Joker Atakent" and "Jolly Joker Vadistanbul", "Bakırköy Ego Sahne"
+ * and "Bakırköy Butik Sahne"), so one name must contain the other, and neither the coordinates nor the districts in the names may disagree.
+ */
+function sameHall(a: Row, b: Row): boolean {
+  if (a.lat != null && b.lat != null && a.lon != null && b.lon != null && km(a.lat, a.lon, b.lat, b.lon) > MAX_KM_APART) return false
+  // "Kadıköy BBS Sahne" is not "Bakırköy Butik Sahne", though BBS is its initials; "Taksim Oda Tiyatrosu" is not
+  // "Bakırköy Oda Tiyatrosu"; "Highlights in Istanbul" is not "Highlights in Antalya".
+  for (const where of [districtOf, cityOf]) {
+    const pa = where(a.venue), pb = where(b.venue)
+    if (pa && pb && pa !== pb) return false
+  }
+  if (!fold(a.venue) || !fold(b.venue)) return true
+  if (a.vtok.some(t => b.acronyms.includes(t)) || b.vtok.some(t => a.acronyms.includes(t))) return true
+  // Words that only say where ("Kadıköy", "Ankara") name no hall; a name left with nothing else must match in full
+  // ("AKM Tiyatro Salonu" is all filler, and still not "Süreyya Opera Sahnesi").
+  const own = (r: Row) => r.vtok.filter(t => !cityOf(t) && !districtOf(t))
+  const x = own(a), y = own(b)
+  if (!x.length || !y.length) return fold(a.venue) === fold(b.venue) || (!x.length && !y.length && a.vtok.every(t => b.vtok.includes(t)))
+  const [small, big] = x.length <= y.length ? [x, y] : [y, x]
+  return small.every(t => big.includes(t))
+}
+
+/**
+ * Two of one seller's own events can never be one show when they are at different halls, or when they run at the same
+ * hour under different names. Without this, a generic title ("Stand Up Gecesi") chained a dozen clubs into one event.
+ */
+function sellerClash(a: Row[], b: Row[]): boolean {
+  if (a[0]!.source !== b[0]!.source) return false
+  const where = (rows: Row[]) => rows.find(r => r.lat != null) ?? rows[0]!
+  if (!sameHall(where(a), where(b))) return true
+  return a.some(r => b.some(s => r.starts_at.slice(0, 10) === s.starts_at.slice(0, 10) && Math.abs(r.minutes - s.minutes) <= MAX_MINUTES_APART && titleKey(r.title) !== titleKey(s.title)))
+}
+
+const minutesOf = (t: string) => Number(t.slice(11, 13)) * 60 + Number(t.slice(14, 16))
+
+/**
+ * Sellers disagree about the hour now and then (21:00 against 22:00). On each day, the seller with the most sessions sets
+ * the times, and another seller's time joins the one session within reach of it, so their prices are compared.
+ */
+function alignSessions(list: Row[]) {
+  for (const day of Map.groupBy(list, r => r.starts_at.slice(0, 10)).values()) {
+    const bySource = [...Map.groupBy(day, r => r.source).values()]
+    const times = (rows: Row[]) => [...new Set(rows.map(r => r.starts_at))].sort()
+    bySource.sort((a, b) => times(b).length - times(a).length || TITLE_ORDER.indexOf(a[0]!.source) - TITLE_ORDER.indexOf(b[0]!.source))
+    const slots = times(bySource[0]!)
+    const moved = new Map<string, string>()
+    for (const rows of bySource.slice(1)) {
+      const own = times(rows)
+      const taken = new Set(own.filter(t => slots.includes(t)))
+      for (const t of own) {
+        if (slots.includes(t)) continue
+        const near = slots.filter(s => Math.abs(minutesOf(s) - minutesOf(t)) <= MAX_MINUTES_APART && !taken.has(s))
+        if (near.length === 1) { moved.set(`${rows[0]!.source}|${t}`, near[0]!); taken.add(near[0]!) }
+        else slots.push(t)
+      }
+    }
+    for (const r of day) r.session = moved.get(`${r.source}|${r.starts_at}`) ?? r.starts_at
+  }
+}
 
 function mostCommon<T>(values: T[]): T | undefined {
   const counts = new Map<T, number>()
@@ -79,10 +149,13 @@ function place(rows: Row[], title: string): Placed {
   return { cat, sub }
 }
 
-/** Flags prices that are far below what other sellers ask for the same session, and returns each session's honest low and high. */
+/**
+ * Flags prices that are far below what other sellers ask for the same session, and returns the largest gap between sellers
+ * in any one session. A seller's single price for all dates says nothing about this session, so it takes no part.
+ */
 function judgePrices(list: Row[]) {
   let saving = 0
-  const bySession = Map.groupBy(list, r => r.starts_at)
+  const bySession = Map.groupBy(list.filter(r => !r.series_price), r => r.session)
   for (const rows of bySession.values()) {
     const perSeller = new Map<string, number>()
     for (const r of rows) if (r.price_min != null && r.price_min > 0) perSeller.set(r.source, Math.min(perSeller.get(r.source) ?? Infinity, r.price_min))
@@ -90,8 +163,10 @@ function judgePrices(list: Row[]) {
     const sorted = [...perSeller.values()].sort((a, b) => a - b)
     const reference = sorted.length === 2 ? sorted[1]! : sorted[Math.floor(sorted.length / 2)]!
     for (const r of rows) if (r.price_min != null && r.price_min > 0 && r.price_min < reference * SUSPECT_RATIO) r.suspect = true
-    const honest = [...perSeller.values()].filter(p => p >= reference * SUSPECT_RATIO).sort((a, b) => a - b)
-    if (honest.length >= 2) saving = Math.max(saving, honest.at(-1)! - honest[0]!)
+    const honest = [...perSeller].filter(([, p]) => p >= reference * SUSPECT_RATIO)
+    // A price-list minimum may be a sold-out category: it can be the dearer side of a gap, never the cheaper one.
+    const lows = honest.filter(([source]) => !LIST_PRICE_SOURCES.has(source)).map(([, p]) => p)
+    if (honest.length >= 2 && lows.length) saving = Math.max(saving, Math.max(...honest.map(([, p]) => p)) - Math.min(...lows))
   }
   return saving
 }
@@ -104,22 +179,38 @@ function isOngoing(starts: string[]): boolean {
   return days.length / span >= 0.6
 }
 
-export function build() {
+/**
+ * `record: false` rebuilds without logging price and availability changes. The refresh rebuilds after the catalogue and
+ * every few hundred details, and those half-done states made prices and sellers flap in the alerts twice a day.
+ */
+export function build({ record = true } = {}) {
   const d = db()
   const today = nowLocal().slice(0, 10)
   const stale = new Date(Date.now() - 4 * 86400e3).toISOString()
   d.prepare('delete from listings where substr(starts_at, 1, 10) < ? or last_seen < ?').run(today, stale)
 
-  const rows = d.prepare('select id, source, event_key, title, starts_at, venue, city, lat, lon, price_min, price_max, sold_out, src_cat, performers, image, district, description from listings').all() as unknown as Row[]
+  // Dates decades away are typos ("2206-11-09").
+  const horizon = `${Number(today.slice(0, 4)) + 3}${today.slice(4)}`
+  const rows = (d.prepare('select id, source, event_key, title, starts_at, venue, city, lat, lon, price_min, price_max, sold_out, src_cat, performers, image, district, description, series_price from listings').all() as unknown as Row[])
+    .filter((r) => {
+      if (NOT_AN_EVENT.test(fold(r.title)) || r.starts_at > horizon) return false
+      // Rows stored before the repairs in db.ts get them here too.
+      const place = fixCoords(r.lat, r.lon)
+      // A concert in Munich or Skopje that a seller also lists.
+      if (place === 'abroad' && !r.city) return false
+      r.lat = place && place !== 'abroad' ? place.lat : null
+      r.lon = place && place !== 'abroad' ? place.lon : null
+      r.title = tidy(r.title) || r.title
+      r.venue = tidy(r.venue)
+      settlePlace(r)
+      return true
+    })
 
   // A seller's own event at one venue is one group; sessions never split it.
   const groupIndex = new Map<string, number>()
   for (const r of rows) {
-    // Some sellers send 0, 0 when they have no coordinates.
-    // Anything outside Turkey and Cyprus is a typo in the seller's data (one hall has longitude 2900718).
-    if (r.lat != null && r.lon != null && (r.lat < 34 || r.lat > 43 || r.lon < 25 || r.lon > 46)) { r.lat = null; r.lon = null }
     // A venue named after an İstanbul district is in İstanbul, even when the seller gave no city.
-    if (!r.city && districtOf(r.venue)) r.city = 'İstanbul'
+    if (!r.city && namedDistrict(r.venue)) r.city = 'İstanbul'
     r.tok = titleTokens(r.title)
     r.vtok = venueTokens(r.venue)
     const initials = fold(r.venue).split(' ').map(w => w[0]).join('')
@@ -127,6 +218,7 @@ export function build() {
     r.minutes = Number(r.starts_at.slice(11, 13)) * 60 + Number(r.starts_at.slice(14, 16))
     r.cat = fromSeller(r.source, r.src_cat)?.cat ?? null
     r.suspect = false
+    r.session = r.starts_at
     const key = groupKey(r)
     if (!groupIndex.has(key)) groupIndex.set(key, groupIndex.size)
     r.group = groupIndex.get(key)!
@@ -135,6 +227,16 @@ export function build() {
 
   const parent = groupKeys.map((_, i) => i)
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)))
+  const groupRows = Map.groupBy(rows, r => r.group)
+  // The groups in each merged event, kept at its root.
+  const inside = groupKeys.map((_, i) => [i])
+  const unite = (x: number, y: number) => {
+    const rx = find(x), ry = find(y)
+    parent[rx] = ry
+    inside[ry]!.push(...inside[rx]!)
+    inside[rx] = []
+  }
+  const compatible = (x: number, y: number) => !inside[find(x)]!.some(g => inside[find(y)]!.some(h => sellerClash(groupRows.get(g)!, groupRows.get(h)!)))
   const byDay = new Map<string, Row[]>()
   for (const r of rows) {
     const day = r.starts_at.slice(0, 10)
@@ -148,13 +250,27 @@ export function build() {
     const rx = find(x), ry = find(y)
     return !splits.some(([p, q]) => (find(p) === rx && find(q) === ry) || (find(p) === ry && find(q) === rx))
   }
-  for (const [x, y] of pairsOf('merge')) if (find(x) !== find(y) && allowed(x, y)) parent[find(x)] = find(y)
+  for (const [x, y] of pairsOf('merge')) if (find(x) !== find(y) && allowed(x, y)) unite(x, y)
 
-  for (const day of byDay.values()) {
-    for (let i = 0; i < day.length; i++) {
-      for (let j = i + 1; j < day.length; j++) {
-        const a = day[i]!, b = day[j]!
-        if (find(a.group) !== find(b.group) && sameSession(a, b) && allowed(a.group, b.group)) parent[find(a.group)] = find(b.group)
+  // One seller's listings of one show at one hall are one event, even when it gives each date its own page (Passo does).
+  const series = Map.groupBy([...groupRows.keys()], g => { const r = groupRows.get(g)![0]!; return `${r.source}|${r.city ?? ''}|${titleKey(r.title)}` })
+  for (const list of series.values()) {
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const x = list[i]!, y = list[j]!
+        const rx = groupRows.get(x)!, ry = groupRows.get(y)!
+        if (find(x) !== find(y) && sameHall(rx.find(r => r.lat != null) ?? rx[0]!, ry.find(r => r.lat != null) ?? ry[0]!) && allowed(x, y) && compatible(x, y)) unite(x, y)
+      }
+    }
+  }
+
+  for (const loose of [false, true]) {
+    for (const day of byDay.values()) {
+      for (let i = 0; i < day.length; i++) {
+        for (let j = i + 1; j < day.length; j++) {
+          const a = day[i]!, b = day[j]!
+          if (find(a.group) !== find(b.group) && sameSession(a, b, loose) && allowed(a.group, b.group) && compatible(a.group, b.group)) unite(a.group, b.group)
+        }
       }
     }
   }
@@ -176,12 +292,19 @@ export function build() {
     const id = createHash('sha1').update(keys[0]!).digest('hex').slice(0, 10)
     const titleRow = [...list].sort((a, b) => TITLE_ORDER.indexOf(a.source) - TITLE_ORDER.indexOf(b.source) || a.title.length - b.title.length)[0]!
     const title = cleanTitle(titleRow.title)
-    const performers = [...new Map(list.flatMap(r => JSON.parse(r.performers || '[]') as string[]).map(p => cleanTitle(p)).filter(p => p.length > 1 && p.length <= 60 && !NOT_AN_ARTIST.test(fold(p)))
-      // Some sellers put the event's own name, or a whole billing line, in the performer field.
-      .filter(p => fold(p).split(' ').length <= 5 && (titleKey(p) !== titleKey(title) || titleTokens(title).length <= 3))
-      .map(p => [fold(p), p])).values()]
     const picked = catOverrides.get(titleKey(title))
-    built.push({ id, title, placed: picked ? { cat: picked.cat, sub: picked.sub } : place(list, title), rows: list, artistKey: fold(performers[0] ?? '') || titleTokens(title).join(' ') || null, performers, artists: [], venueSlug: null, saving: judgePrices(list), keys })
+    const placed = picked ? { cat: picked.cat, sub: picked.sub } : place(list, title)
+    const halls = new Set(list.map(r => fold(r.venue)))
+    // "Osman Alınca, Samed Behrengi" is two performers; "Ahmet Aslan Solo Konser" is Ahmet Aslan.
+    const performers = [...new Map(list.flatMap(r => JSON.parse(r.performers || '[]') as string[]).flatMap(p => p.split(/\s*,\s*/))
+      .map(p => cleanTitle(p).replace(/\s+((solo|halk|akustik)\s+)?konser(i)?$/i, ''))
+      .filter(p => p.length > 1 && p.length <= 60 && !NOT_AN_ARTIST.test(fold(p)) && !A_PLACE_OR_COMPANY.test(fold(p)) && !halls.has(fold(p)))
+      // Some sellers put the event's own name, or a whole billing line, in the performer field. A short title is often
+      // the act itself ("Duman"), but only for concerts and the like: a play's name is not a performer.
+      .filter(p => fold(p).split(' ').length <= 5 && (titleKey(p) !== titleKey(title) || (titleTokens(title).length <= 3 && TITLE_IS_ARTIST.has(placed.cat))))
+      .map(p => [fold(p), p])).values()]
+    alignSessions(list)
+    built.push({ id, title, placed, rows: list, artistKey: fold(performers[0] ?? '') || titleTokens(title).join(' ') || null, performers, artists: [], venueSlug: null, saving: judgePrices(list), keys })
   }
 
   // A seller that gives no category still sells the same kind of thing as the others do under that name.
@@ -254,9 +377,22 @@ export function build() {
   let changes = 0
   const savedKeys = new Set((d.prepare('select distinct gkey from favorites').all() as { gkey: string }[]).map(f => f.gkey))
 
+  // A venue keeps one district: the one its sellers' addresses name most, else one its names mention
+  // ("Kadıköy Sineması", "Bostancı Gösteri Merkezi"). Events whose seller gave no address take it from there.
+  const venueBySlug = new Map(venues.map(v => [v.slug, v]))
+  const districtVotes = new Map<string, string[]>()
+  for (const b of built) {
+    if (!b.venueSlug) continue
+    const votes = districtVotes.get(b.venueSlug) ?? []
+    for (const r of b.rows) if (r.district && r.city === 'İstanbul') votes.push(r.district)
+    districtVotes.set(b.venueSlug, votes)
+  }
+  const venueDistrict = new Map(venues.filter(v => v.city === 'İstanbul').map(v => [v.slug, mostCommon(districtVotes.get(v.slug) ?? []) ?? districtOf(...v.names)]))
+
   tx(() => {
-    d.exec('delete from events; delete from events_fts; delete from artists; delete from event_artists; delete from venues; delete from terms; delete from event_state; update listings set event_id = null, suspect = 0;')
-    const link = d.prepare('update listings set event_id = ?, suspect = ? where id = ?')
+    d.exec('delete from events; delete from events_fts; delete from artists; delete from event_artists; delete from venues; delete from terms; update listings set event_id = null, suspect = 0, session = null;')
+    if (record) d.exec('delete from event_state')
+    const link = d.prepare('update listings set event_id = ?, suspect = ?, session = ? where id = ?')
     const insert = d.prepare(`insert or replace into events (id, title, cat, sub, city, side, venue, lat, lon, image, first_start, last_start, sessions, price_min, price_max, sellers, sold_out, first_seen, venue_slug, district, ongoing, saving, description, description_source)
       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     const saveState = d.prepare('insert or replace into event_state (event_id, title, price_min, sold_out, sellers) values (?, ?, ?, ?, ?)')
@@ -267,12 +403,13 @@ export function build() {
     const index = d.prepare('insert into events_fts (id, text) values (?, ?)')
     for (const b of built) {
       const list = b.rows
-      const starts = [...new Set(list.map(r => r.starts_at))].sort()
+      const starts = [...new Set(list.map(r => r.session))].sort()
       const geo = list.find(r => r.lat != null && r.lon != null)
       const city = mostCommon(list.map(r => r.city).filter(Boolean)) ?? null
       const venue = (b.venueSlug && venueName.get(b.venueSlug)) || [...list].sort((a, c) => c.venue.length - a.venue.length)[0]!.venue
       const image = [...list].filter(r => r.image).sort((a, c) => IMAGE_ORDER.indexOf(a.source) - IMAGE_ORDER.indexOf(c.source))[0]?.image ?? null
-      const honest = list.filter(r => !r.suspect)
+      // The "from" price comes from sessions still on sale; only a fully sold-out event shows what it cost.
+      const honest = list.filter(r => !r.suspect && (!r.sold_out || list.every(x => x.sold_out)))
       const prices = honest.map(r => r.price_min).filter((p): p is number => p != null && p > 0)
       const highs = honest.map(r => r.price_max ?? r.price_min).filter((p): p is number => p != null && p > 0)
       const priceMin = prices.length ? Math.min(...prices) : null
@@ -283,14 +420,17 @@ export function build() {
       const sub = b.placed.sub && CATEGORY_BY_ID.get(cat)!.subs[b.placed.sub] ? b.placed.sub : null
       const described = list.filter(r => r.description).sort((a, c) => c.description!.length - a.description!.length)[0]
       const saving = priceMin && b.saving >= 20 && b.saving >= priceMin * 0.05 ? Math.round(b.saving) : null
-      insert.run(b.id, b.title, cat, sub, city, city === 'İstanbul' ? istanbulSide(geo?.lon) : null, venue, geo?.lat ?? null, geo?.lon ?? null, image,
+      const istanbul = city === 'İstanbul'
+      const district = istanbul ? mostCommon(list.map(r => r.district).filter(Boolean)) ?? (b.venueSlug && venueDistrict.get(b.venueSlug)) ?? districtOf(...list.map(r => r.venue)) : null
+      const hall = b.venueSlug ? venueBySlug.get(b.venueSlug) : undefined
+      const side = istanbul ? istanbulSide(geo?.lat ?? hall?.lat, geo?.lon ?? hall?.lon, district) : null
+      insert.run(b.id, b.title, cat, sub, city, side, venue, geo?.lat ?? null, geo?.lon ?? null, image,
         starts[0]!, starts.at(-1)!, starts.length, priceMin, highs.length ? Math.max(...highs) : null,
-        sellers, soldOut, seen, b.venueSlug,
-        city === 'İstanbul' ? mostCommon(list.map(r => r.district).filter(Boolean)) ?? null : null,
+        sellers, soldOut, seen, b.venueSlug, district,
         isOngoing(starts) ? 1 : 0, saving, described?.description ?? null, described?.source ?? null)
 
       // What changed since the last build feeds the price and availability alerts.
-      const was = previous.get(b.id)
+      const was = record ? previous.get(b.id) : undefined
       if (was) {
         const note = (kind: string, old: unknown, now: unknown) => { logChange.run(b.id, b.title, kind, String(old ?? ''), String(now ?? ''), nowIso); changes++ }
         if (was.price_min != null && priceMin != null && priceMin < was.price_min * 0.97) note('price_drop', was.price_min, priceMin)
@@ -300,7 +440,7 @@ export function build() {
         const gained = sellers.split(',').filter(s => !String(was.sellers).split(',').includes(s))
         if (gained.length) note('new_seller', '', gained.join(','))
       }
-      saveState.run(b.id, b.title, priceMin, soldOut, sellers)
+      if (record) saveState.run(b.id, b.title, priceMin, soldOut, sellers)
 
       for (const slug of new Set(b.artists)) {
         d.prepare('insert or ignore into event_artists (event_id, slug) values (?, ?)').run(b.id, slug)
@@ -310,7 +450,7 @@ export function build() {
       const text = fold([...new Set(list.map(r => r.title))].join(' ') + ' ' + b.performers.join(' ') + ' ' + [...new Set(list.map(r => r.venue))].join(' ') + ' ' + (city ?? ''))
       index.run(b.id, text)
       for (const term of new Set(text.split(' '))) if (term.length >= 3) termCounts.set(term, (termCounts.get(term) ?? 0) + 1)
-      for (const r of list) link.run(b.id, r.suspect ? 1 : 0, r.id)
+      for (const r of list) link.run(b.id, r.suspect ? 1 : 0, r.session, r.id)
       for (const key of b.keys) if (savedKeys.has(key)) d.prepare('update favorites set event_id = ?, title = ? where gkey = ?').run(b.id, b.title, key)
     }
     const addTerm = d.prepare('insert into terms (term, n) values (?, ?)')

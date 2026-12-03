@@ -2,8 +2,8 @@
 
 import { fetch as relayFetch, ProxyAgent } from 'undici'
 
-// Some sellers refuse data-centre addresses. When TEKGISE_RELAY points at a forward proxy on a home connection
-// (scripts/home-proxy.mjs), requests to those sellers go through it; everything else goes out directly.
+// Some sellers refuse data-centre addresses. When TEKGISE_RELAY points at an HTTP proxy whose exit they accept
+// (on the server: the warp-proxy service), requests to those sellers go through it; everything else goes out directly.
 const RELAY = process.env.TEKGISE_RELAY ? new ProxyAgent(process.env.TEKGISE_RELAY) : undefined
 const RELAY_HOSTS = (process.env.TEKGISE_RELAY_HOSTS ?? 'passo.com.tr,bubilet.com.tr,biletimgo.com').split(',').map(h => h.trim()).filter(Boolean)
 const viaRelay = (host: string) => !!RELAY && RELAY_HOSTS.some(h => host === h || host.endsWith(`.${h}`))

@@ -50,6 +50,14 @@ biletinial.items = biletinial.items.slice(0, 3)
 save('biletinial/list.json', biletinial)
 save('biletinial/event.html', await get(`https://biletinial.com/tr-tr/muzik/${biletinial.items[0].seoUrl}`))
 
+// BiletimGO: one page of the calendar endpoint, cut to three events.
+const biletimgo = JSON.parse(await get('https://www.biletimgo.com/etk-tkvm-post-rsc', {
+  method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded; charset=UTF-8', 'x-requested-with': 'XMLHttpRequest' },
+  body: new URLSearchParams({ takvimlistele: '1', ay: today.slice(0, 7), sayfa: '1' }),
+}))
+Object.assign(biletimgo, { events: biletimgo.events.slice(0, 3), total: 3, total_pages: 1, next_page: null, has_more: false })
+save('biletimgo/calendar.json', biletimgo)
+
 // Bubilet: a trimmed sitemap and one event page.
 const sitemap = await get('https://www.bubilet.com.tr/sitemap.xml')
 const urls = [...sitemap.matchAll(/<loc>([^<]+\/etkinlik\/[^<]+)<\/loc>/g)].map(m => m[1])

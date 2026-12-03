@@ -1,6 +1,6 @@
 // Read side: everything the site asks the database.
 import { CATEGORIES } from './categories.ts'
-import { db } from './db.ts'
+import { db, LIST_PRICE_SOURCES } from './db.ts'
 import { editDistance, fold, nowLocal } from './text.ts'
 
 export const SELLER_LABELS: Record<string, string> = { biletix: 'Biletix', passo: 'Passo', bubilet: 'Bubilet', biletinial: 'Biletinial', bugece: 'Bugece', mobilet: 'Mobilet', biletino: 'Biletino', biletimgo: 'BiletimGO', issanat: 'İş Sanat' }
@@ -148,7 +148,7 @@ function runSearch(p: SearchParams) {
   // answers it: no scan of the listings, which is what made the open-ended searches slow.
   const bounded = !!p.to || from.slice(0, 10) > today
   const source = bounded
-    ? `events e join (select event_id, min(starts_at) as next_start, count(distinct starts_at) as in_range from listings where event_id is not null and starts_at >= ? and starts_at <= ? group by event_id) s on s.event_id = e.id`
+    ? `events e join (select event_id, min(starts_at) as next_start, count(distinct coalesce(session, starts_at)) as in_range from listings where event_id is not null and starts_at >= ? and starts_at <= ? group by event_id) s on s.event_id = e.id`
     : 'events e'
   const baseArgs: (string | number)[] = bounded ? [from, `${p.to ?? '9999-12-31'}T23:59`] : []
   const always = bounded ? [] : [{ key: 'upcoming', sql: 'e.last_start >= ?', args: [from] }]
@@ -182,7 +182,6 @@ function runSearch(p: SearchParams) {
 
   const sellerCounts: Record<string, number> = {}
   for (const row of facet('e.sellers', ['sellers'])) for (const s of (row.value ?? '').split(',')) if (s) sellerCounts[s] = (sellerCounts[s] ?? 0) + row.count
-  const istanbulOnly = p.cities?.length === 1 && p.cities[0] === 'İstanbul'
 
   return {
     total,
@@ -193,9 +192,10 @@ function runSearch(p: SearchParams) {
       cats: facet('e.cat', ['cats', 'subs']),
       subs: p.cats?.length ? facet(`e.cat || '/' || e.sub`, ['subs']).filter(f => f.value) : [],
       sellers: Object.entries(sellerCounts).map(([value, count]) => ({ value, count })).sort((x, y) => y.count - x.count),
-      // Side and district only mean something once the search is İstanbul alone.
-      sides: istanbulOnly ? facet('e.side', ['side', 'districts']).filter(f => f.value) : [],
-      districts: istanbulOnly ? facet('e.district', ['districts']).filter(f => f.value) : [],
+      // Only İstanbul events have a side and district. Their counts ignore the chosen cities and each other,
+      // since picking one makes the search İstanbul and drops the other.
+      sides: facet('e.side', ['cities', 'side', 'districts']).filter(f => f.value),
+      districts: facet('e.district', ['cities', 'side', 'districts']).filter(f => f.value),
     } as Record<string, { value: string | null, count: number }[]>,
   }
 }
@@ -205,9 +205,10 @@ export function getEvent(id: string) {
   const event = d.prepare(`select id, title, cat, sub, city, side, venue, venue_slug as venueSlug, lat, lon, image, sessions, price_min as priceMin, price_max as priceMax, sellers, sold_out as soldOut, district, ongoing, saving, description, description_source as descriptionSource, first_start as firstStart from events where id = ?`).get(id) as any
   if (!event) return null
   const artists = d.prepare('select a.slug, a.name, a.events from event_artists ea join artists a on a.slug = ea.slug where ea.event_id = ? order by a.events desc limit 12').all(id)
-  const offers = d.prepare(`select l.source, l.url, l.starts_at as startsAt, l.venue, l.price_min as priceMin, l.price_max as priceMax, l.sold_out as soldOut, l.detailed, l.suspect,
+  const listPrice = [...LIST_PRICE_SOURCES].map(s => `'${s}'`).join(',')
+  const offers = d.prepare(`select l.source, l.url, coalesce(l.session, l.starts_at) as session, l.starts_at as startsAt, l.venue, l.price_min as priceMin, l.price_max as priceMax, l.sold_out as soldOut, l.detailed, l.suspect, l.series_price as seriesPrice, l.source in (${listPrice}) as listPrice,
       (select f.fetched_at from fetches f where f.source = l.source and f.event_key = l.event_key) as checkedAt
-    from listings l where l.event_id = ? and l.starts_at >= ? order by l.starts_at, l.suspect, l.price_min is null, l.price_min`).all(id, `${nowLocal().slice(0, 10)}T00:00`)
+    from listings l where l.event_id = ? and l.starts_at >= ? order by session, l.suspect, l.price_min is null, l.price_min`).all(id, `${nowLocal().slice(0, 10)}T00:00`)
   const changes = d.prepare('select kind, old, new, at from event_changes where event_id = ? order by at desc limit 8').all(id)
   const nearby = event.venueSlug
     ? d.prepare(`select id, title, cat, image, first_start as nextStart, price_min as priceMin, sellers, venue, city, sessions, sold_out as soldOut, saving from events
@@ -253,7 +254,7 @@ export function getVenue(slug: string) {
 
 // --- Alerts ----------------------------------------------------------------------------------
 
-const ALERT_KEYS = ['q', 'sehir', 'kategori', 'tur', 'satici', 'fiyat', 'coklu', 'sanatci', 'mekan']
+const ALERT_KEYS = ['q', 'sehir', 'kategori', 'tur', 'satici', 'fiyat', 'coklu', 'sanatci', 'mekan', 'yaka', 'ilce']
 
 /** Keep only the filters an alert can watch; dates and sorting are dropped. */
 export function alertQuery(q: Record<string, unknown>): Record<string, string> {

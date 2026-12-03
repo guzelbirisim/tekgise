@@ -2,7 +2,7 @@
 // The headline is the filter: "Bu hafta sonu İstanbul ve İzmir'de konser". On a desktop each underlined part
 // opens its own panel; on a phone they all open the one filter sheet, at the matching section.
 interface Facet { value: string | null, count: number }
-const props = defineProps<{ cities: Facet[], cats: Facet[], subs: Facet[], total: number }>()
+const props = defineProps<{ cities: Facet[], cats: Facet[], subs: Facet[], sides: Facet[], districts: Facet[], total: number }>()
 
 type Part = 'when' | 'where' | 'what'
 const f = useFilters()
@@ -17,12 +17,7 @@ const whenText = computed(() => {
   return 'Yakında'
 })
 
-const whereText = computed(() => {
-  const c = f.state.value.cities
-  if (!c.length) return 'Türkiye\'de'
-  if (c.length > 3) return `${c.length} şehirde`
-  return joinNames([...c.slice(0, -1), locative(c.at(-1)!)])
-})
+const whereText = computed(() => placeText(f.state.value))
 
 const whatText = computed(() => {
   const c = f.state.value.cats
@@ -49,8 +44,8 @@ const showLabel = computed(() => `${props.total.toLocaleString('tr-TR')} etkinli
     {{ ' ' }}
     <span class="part">
       <button class="slot" :aria-expanded="open === 'where'" @click="toggle('where')">{{ whereText }}<Icon name="ph:caret-down-bold" class="caret" /></button>
-      <FilterPanel v-if="!mobile" title="Hangi şehirlerde?" :open="open === 'where'" :done="showLabel" @close="open = null">
-        <PickWhere :cities="cities" />
+      <FilterPanel v-if="!mobile" title="Nerede?" :open="open === 'where'" :done="showLabel" @close="open = null">
+        <PickWhere :cities="cities" :sides="sides" :districts="districts" />
         <template #footer>
           <button v-if="f.state.value.cities.length" class="clear" @click="f.setCities([])">Tüm Türkiye</button>
         </template>

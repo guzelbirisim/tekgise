@@ -5,7 +5,7 @@ import type { CardEvent } from '~/components/EventCard.vue'
 export interface Alert { id: number, label: string, link: string, query: Record<string, string>, createdAt: string, seenAt: string, total: number, fresh: number, items: CardEvent[] }
 
 // Must match ALERT_KEYS in core/query.ts, in the same order, so the stored query compares equal.
-const KEYS = ['q', 'sehir', 'kategori', 'tur', 'satici', 'fiyat', 'coklu', 'sanatci', 'mekan']
+const KEYS = ['q', 'sehir', 'kategori', 'tur', 'satici', 'fiyat', 'coklu', 'sanatci', 'mekan', 'yaka', 'ilce']
 
 export function alertQueryOf(q: Record<string, unknown>): Record<string, string> {
   const out: Record<string, string> = {}

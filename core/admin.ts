@@ -34,7 +34,7 @@ export function splitSeller(eventId: string, source: string) {
       d.prepare('insert or ignore into overrides (kind, a, b, note, created_at) values (?, ?, ?, ?, ?)').run('split', a.key, b.key, source, now())
     }
   }
-  build()
+  build({ record: false })
   return { id: eventOf(stay[0]!.key), other: eventOf(out[0]!.key) }
 }
 
@@ -45,7 +45,7 @@ export function mergeEvents(eventId: string, otherId: string) {
   const d = db()
   for (const x of a) for (const y of b) d.prepare(`delete from overrides where kind = 'split' and ((a = ? and b = ?) or (a = ? and b = ?))`).run(x.key, y.key, y.key, x.key)
   d.prepare('insert or ignore into overrides (kind, a, b, created_at) values (?, ?, ?, ?)').run('merge', a[0]!.key, b[0]!.key, now())
-  build()
+  build({ record: false })
   return { id: eventOf(a[0]!.key) }
 }
 
@@ -90,12 +90,12 @@ export function listCorrections() {
 
 export function undoOverride(id: number) {
   const done = db().prepare('delete from overrides where id = ?').run(id).changes > 0
-  if (done) build()
+  if (done) build({ record: false })
   return done
 }
 
 export function undoCategory(key: string) {
   const done = db().prepare('delete from cat_overrides where title_key = ?').run(key).changes > 0
-  if (done) build()
+  if (done) build({ record: false })
   return done
 }

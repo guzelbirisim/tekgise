@@ -105,6 +105,8 @@ describe('biletinial', () => {
     wellFormed(rows)
     expect(rows[0]!.lat).toBeGreaterThan(30)
     expect(rows.some(r => (r.priceMin ?? 0) > 0)).toBe(true)
+    // Each session's own price, not the catalogue's one figure for every date.
+    expect(rows.every(r => !r.seriesPrice)).toBe(true)
   })
 })
 
@@ -139,10 +141,12 @@ describe('smaller sellers', () => {
     expect(rows!.length).toBeGreaterThan(0)
     wellFormed(rows!)
   })
-  it('BiletimGO lists upcoming events from its calendar page', async () => {
-    serve([['etkinlik-takvimi', 'biletimgo/etkinlik-takvimi.html']])
+  it('BiletimGO lists upcoming events, with their hour and city, from its calendar endpoint', async () => {
+    // Every month answers with the same three events; they collapse into three rows.
+    serve([['etk-tkvm-post-rsc', 'biletimgo/calendar.json']])
     const { rows } = await connector('biletimgo').list()
-    expect(rows!.length).toBeGreaterThan(0)
+    expect(rows).toHaveLength(3)
     wellFormed(rows!)
+    expect(rows!.every(r => r.city && !r.startsAt.endsWith('T00:00'))).toBe(true)
   })
 })

@@ -19,7 +19,7 @@ db()
 if (cmd === 'list') { await list(a); log('built', build()) }
 else if (cmd === 'detail') { await detail(Number(a) || 200, b); log('built', build()) }
 else if (cmd === 'build') { log('built', build()) }
-else if (cmd === 'all') { log(await refresh(Number(a) || 300)) }
+else if (cmd === 'all') { log(await refresh(Number(a) || undefined)) }
 else if (cmd === 'genres') { log('genres', await lookUpGenres(Number(a) || 300)); log('built', build()) }
 else if (cmd === 'redetail') { db().prepare('update fetches set fetched_at = null').run(); await detail(99999, a); log('built', build()) }
 else if (cmd === 'key') { console.log('Yönetici anahtarı:', adminKey(), '\nBaşka bir cihazda /yonetici sayfasına gir ve bu anahtarı yaz.') }

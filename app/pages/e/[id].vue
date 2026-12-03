@@ -1,5 +1,5 @@
 <script setup lang="ts">
-interface Offer { source: string, url: string, startsAt: string, venue: string, priceMin: number | null, priceMax: number | null, soldOut: number, detailed: number, suspect: number, checkedAt: string | null }
+interface Offer { source: string, url: string, session: string, startsAt: string, venue: string, priceMin: number | null, priceMax: number | null, soldOut: number, detailed: number, suspect: number, seriesPrice: number, listPrice: number, checkedAt: string | null }
 interface Change { kind: string, old: string, new: string, at: string }
 
 const route = useRoute()
@@ -11,13 +11,16 @@ const event = computed(() => data.value!.event)
 const cat = computed(() => categoryOf(event.value.cat))
 const sub = computed(() => (event.value.sub ? cat.value.subs[event.value.sub] : null))
 
-// One row per session; inside it, one line per seller, cheapest first.
+// One row per session; inside it, one line per seller, cheapest first. A seller that gives another hour for the same
+// show sits in the same row, with its own hour beside its name.
 const sessions = computed(() => {
   const map = new Map<string, Offer[]>()
-  for (const o of data.value!.offers) map.set(o.startsAt, [...(map.get(o.startsAt) ?? []), o])
+  for (const o of data.value!.offers) map.set(o.session, [...(map.get(o.session) ?? []), o])
   return [...map.entries()].map(([startsAt, offers]) => {
     const bySeller = new Map<string, Offer>()
-    for (const o of offers) if (!bySeller.has(o.source) || (o.priceMin ?? Infinity) < (bySeller.get(o.source)!.priceMin ?? Infinity)) bySeller.set(o.source, o)
+    // Per seller, the cheapest ticket still on sale; a sold-out row only when nothing else is left.
+    const better = (o: Offer, than: Offer) => o.soldOut - than.soldOut || (o.priceMin ?? Infinity) - (than.priceMin ?? Infinity)
+    for (const o of offers) if (!bySeller.has(o.source) || better(o, bySeller.get(o.source)!) < 0) bySeller.set(o.source, o)
     // A price far below the other sellers is listed last: it is usually an add-on, not the ticket.
     return { startsAt, offers: [...bySeller.values()].sort((a, b) => a.soldOut - b.soldOut || a.suspect - b.suspect || (a.priceMin ?? Infinity) - (b.priceMin ?? Infinity)) }
   })
@@ -26,12 +29,15 @@ const LIMIT = 6
 const showAll = ref(false)
 const shown = computed(() => (showAll.value ? sessions.value : sessions.value.slice(0, LIMIT)))
 
+// Only prices for this very session compete; a seller's one price for all dates may belong to another day.
+// A price-list minimum may be sold out, so it never wins, and nothing below it can be called the cheapest either.
 const cheapest = (offers: Offer[]) => {
-  const priced = offers.filter(o => !o.soldOut && !o.suspect && o.priceMin != null)
-  return priced.length > 1 && priced[0]!.priceMin! < priced[1]!.priceMin! ? priced[0] : null
+  const priced = offers.filter(o => !o.soldOut && !o.suspect && !o.seriesPrice && o.priceMin != null)
+  return priced.length > 1 && !priced[0]!.listPrice && priced[0]!.priceMin! < priced[1]!.priceMin! ? priced[0] : null
 }
 const priceText = (o: Offer) => {
   if (o.priceMin == null) return 'Fiyat sitede'
+  if (o.seriesPrice || o.listPrice) return `${lira(o.priceMin)}'den`
   return o.priceMax && o.priceMax > o.priceMin ? `${lira(o.priceMin)} – ${lira(o.priceMax)}` : lira(o.priceMin)
 }
 const mapUrl = computed(() => mapsUrl(event.value.venue, event.value.city))
@@ -114,8 +120,8 @@ useHead({ title: () => (data.value ? `${data.value.event.title} – tekgişe` : 
             <ul class="offers">
               <li v-for="o in s.offers" :key="o.source + o.url">
                 <a :href="o.url" target="_blank" rel="noopener" class="offer" :class="{ sold: o.soldOut }">
-                  <span class="seller">{{ SELLER_NAMES[o.source] ?? o.source }}<small v-if="cheapest(s.offers) === o">En ucuz</small><small v-if="o.suspect && !o.soldOut" class="doubt" title="Diğer satıcılardan çok düşük; bilet değil ek ürün fiyatı olabilir">Fiyatı doğrula</small></span>
-                  <span class="price tabular" :class="{ doubtful: o.suspect && !o.soldOut }">{{ o.soldOut ? 'Tükendi' : priceText(o) }}</span>
+                  <span class="seller">{{ SELLER_NAMES[o.source] ?? o.source }}<small v-if="cheapest(s.offers) === o">En ucuz</small><small v-if="o.suspect && !o.soldOut" class="doubt" title="Diğer satıcılardan çok düşük; bilet değil ek ürün fiyatı olabilir">Fiyatı doğrula</small><small v-else-if="o.seriesPrice && !o.soldOut" class="series" title="Bu satıcı tüm tarihler için tek bir en düşük fiyat veriyor; bu tarihin fiyatı farklı olabilir">Tüm tarihler</small><small v-if="o.startsAt !== s.startsAt" class="series" title="Bu satıcı aynı gösteri için farklı bir saat veriyor">Saat {{ timeOf(o.startsAt) }}</small></span>
+                  <span class="price tabular" :class="{ doubtful: o.suspect && !o.soldOut }" :title="o.listPrice && !o.soldOut ? 'Satıcının fiyat listesindeki en düşük kategori; tükenmiş olabilir' : undefined">{{ o.soldOut ? 'Tükendi' : priceText(o) }}</span>
                   <span class="buy">{{ o.soldOut ? 'Sayfayı aç' : 'Bilet al' }}<Icon name="ph:arrow-up-right-bold" /></span>
                 </a>
               </li>
@@ -200,6 +206,7 @@ h1 { font-family: var(--display); font-stretch: 78%; font-weight: 800; font-size
 .cal { grid-column: 2; display: inline-flex; align-items: center; gap: 6px; padding: 8px 18px 10px; font-size: 0.84rem; font-weight: 600; color: rgb(27 22 51 / 0.72); border-top: 1px solid rgb(27 22 51 / 0.12); }
 .cal:hover { color: var(--murekkep); text-decoration: underline; text-underline-offset: 3px; }
 .doubt { background: #b3402f !important; color: var(--bilet) !important; }
+.series { background: var(--gece-3) !important; color: var(--soluk) !important; }
 .doubtful { text-decoration: line-through; opacity: 0.6; }
 .fine { margin-top: 10px; max-width: 62ch; font-size: 0.84rem; color: var(--soluk); }
 .history, .about { margin-top: 34px; }

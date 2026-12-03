@@ -11,7 +11,7 @@ const sheet = useFilterSheet()
 const body = ref<HTMLElement>()
 
 const TABS: { id: FilterSection, label: string }[] = [
-  { id: 'when', label: 'Tarih' }, { id: 'where', label: 'Şehir' }, { id: 'what', label: 'Tür' }, { id: 'price', label: 'Fiyat' }, { id: 'more', label: 'Diğer' },
+  { id: 'when', label: 'Tarih' }, { id: 'where', label: 'Yer' }, { id: 'what', label: 'Tür' }, { id: 'price', label: 'Fiyat' }, { id: 'more', label: 'Diğer' },
 ]
 const SORTS = [{ id: 'tarih', label: 'Tarihe göre' }, { id: 'fiyat', label: 'En ucuz önce' }, { id: 'yeni', label: 'Yeni eklenenler' }]
 
@@ -72,7 +72,7 @@ onBeforeUnmount(() => scroller?.removeEventListener('scroll', follow))
         <PickWhen />
       </section>
       <section data-section="where">
-        <h3>Hangi şehirlerde?</h3>
+        <h3>Nerede?</h3>
         <PickWhere :cities="facets.cities" :sides="facets.sides" :districts="facets.districts" :limit="8" />
       </section>
       <section data-section="what">

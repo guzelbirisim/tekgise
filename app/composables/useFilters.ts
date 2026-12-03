@@ -78,6 +78,11 @@ export function useFilters() {
     patch({ sehir: cities.join(','), ...(istanbulOnly ? {} : { yaka: undefined, ilce: undefined }) })
   }
 
+  function inIstanbul(changes: LocationQueryRaw) {
+    myCities.value = ['İstanbul']
+    patch({ sehir: 'İstanbul', ...changes })
+  }
+
   function toggleCat(id: string) {
     const cats = toggleIn(state.value.cats, id)
     // Sub-categories only make sense while exactly their own category is selected.
@@ -89,15 +94,18 @@ export function useFilters() {
     return s.sellers.length + (s.priceMax != null ? 1 : 0) + (s.multi ? 1 : 0) + (s.showSoldOut ? 1 : 0) + (s.saving ? 1 : 0) + (s.allOngoing ? 1 : 0)
   })
 
+  const istanbulOnly = computed(() => state.value.cities.length === 1 && state.value.cities[0] === 'İstanbul')
+
   return {
-    state, range, apiQuery, myCities, activeCount, patch,
+    state, range, apiQuery, myCities, activeCount, istanbulOnly, patch,
     setQ: (q: string) => patch({ q }),
     setCities,
     toggleCity: (c: string) => setCities(toggleIn(state.value.cities, c)),
     toggleCat,
     toggleSub: (id: string) => patch({ tur: toggleIn(state.value.subs, id).join(',') }),
-    toggleDistrict: (name: string) => patch({ ilce: toggleIn(state.value.districts, name).join(',') }),
-    setSide: (side: string) => patch({ yaka: state.value.side === side ? undefined : side, ilce: undefined }),
+    // A side or a district narrows the search to İstanbul; one replaces the other.
+    toggleDistrict: (name: string) => inIstanbul({ ilce: toggleIn(state.value.districts, name).join(','), yaka: undefined }),
+    setSide: (side: string) => inIstanbul({ yaka: state.value.side === side ? undefined : side, ilce: undefined }),
     toggleSeller: (id: string) => patch({ satici: toggleIn(state.value.sellers, id).join(',') }),
     setPreset: (id: string) => patch({ zaman: id, bas: undefined, bit: undefined }),
     setRange: (from: string, to = from) => patch({ zaman: undefined, bas: from, bit: to }),

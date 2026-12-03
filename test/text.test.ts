@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fromSeller, fromTitle } from '../core/categories.ts'
 import { isPushService } from '../core/push.ts'
-import { cityOf, cleanTitle, districtOf, editDistance, fold, plainText, titleTokens, venueTokens } from '../core/text.ts'
+import { cityOf, cleanTitle, districtOf, editDistance, fold, istanbulSide, namedDistrict, plainText, titleTokens, venueTokens } from '../core/text.ts'
 
 describe('fold', () => {
   it('treats Turkish and ASCII spellings alike', () => {
@@ -9,6 +9,8 @@ describe('fold', () => {
     expect(fold('Istanbul')).toBe('istanbul')
     expect(fold('Şişli Çağdaş Öğrenci')).toBe('sisli cagdas ogrenci')
   })
+
+  it('composes decomposed letters first', () => expect(fold('Beşiktaş JK')).toBe('besiktas jk'))
 })
 
 describe('cityOf', () => {
@@ -30,6 +32,34 @@ describe('districtOf', () => {
     expect(districtOf('Maslak, Büyükdere Cd. No: 263, 34475 SARIYER/İstanbul')).toBe('Sarıyer')
     expect(districtOf(null, 'PENDİK')).toBe('Pendik')
     expect(districtOf('Kızılay, Ankara')).toBeNull()
+  })
+
+  it('falls back to a neighbourhood, but a district name wins', () => {
+    expect(districtOf('Bostancı Gösteri Merkezi')).toBe('Kadıköy')
+    expect(districtOf('Hayal Kahvesi Aqua Florya')).toBe('Bakırköy')
+    expect(districtOf('Caddebostan Mah. Bağdat Cd., Kadıköy')).toBe('Kadıköy')
+    expect(districtOf('Maslak, 34475 Sarıyer')).toBe('Sarıyer')
+  })
+
+  it('does not guess the city from a neighbourhood alone', () => {
+    expect(namedDistrict('Bostancı Gösteri Merkezi')).toBeNull()
+    expect(namedDistrict('Kadıköy Sineması')).toBe('Kadıköy')
+  })
+})
+
+describe('istanbulSide', () => {
+  it('trusts the district over the longitude', () => {
+    expect(istanbulSide(41.04, 29.05, 'Beşiktaş')).toBe('Avrupa')
+    expect(istanbulSide(null, null, 'Kadıköy')).toBe('Anadolu')
+    expect(istanbulSide(41.01, 28.98)).toBe('Avrupa')
+    expect(istanbulSide(null, null)).toBeNull()
+  })
+  it('follows the bend of the strait', () => {
+    expect(istanbulSide(40.99, 29.026)).toBe('Anadolu') // Kadıköy, Moda
+    expect(istanbulSide(41.023, 29.015)).toBe('Anadolu') // Üsküdar
+    expect(istanbulSide(41.042, 29.007)).toBe('Avrupa') // Beşiktaş
+    expect(istanbulSide(41.12, 29.05)).toBe('Avrupa') // İstinye
+    expect(istanbulSide(41.084, 29.068)).toBe('Anadolu') // Kandilli
   })
 })
 

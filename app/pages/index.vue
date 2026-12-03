@@ -93,7 +93,7 @@ const active = computed(() => {
 })
 const alarmLabel = computed(() => {
   const s = f.state.value
-  const where = s.cities.length ? (s.cities.length > 3 ? `${s.cities.length} şehirde` : joinNames([...s.cities.slice(0, -1), locative(s.cities.at(-1)!)])) : 'Türkiye\'de'
+  const where = placeText(s)
   const what = s.cats.length ? joinNames(s.cats.map(id => categoryOf(id).label.toLocaleLowerCase('tr'))) : 'her şey'
   return [s.q ? `"${s.q}"` : '', where, what].filter(Boolean).join(' ')
 })
@@ -128,7 +128,7 @@ useHead({ title: computed(() => (f.state.value.q ? `${f.state.value.q} – tekgi
 <template>
   <main class="wrap">
     <section class="hero">
-      <SentenceFilter :cities="facets.cities" :cats="facets.cats" :subs="facets.subs" :total="total" />
+      <SentenceFilter :cities="facets.cities" :cats="facets.cats" :subs="facets.subs" :sides="facets.sides" :districts="facets.districts" :total="total" />
     </section>
 
     <div v-if="earlier.length" class="rail earlier" :class="{ filtered: !browsing }" aria-label="Daha önce kullandığın filtreler">
@@ -154,7 +154,7 @@ useHead({ title: computed(() => (f.state.value.q ? `${f.state.value.q} – tekgi
         </button>
       </div>
 
-      <div v-if="facets.sides.length" class="rail subs" role="group" aria-label="İstanbul'da nerede">
+      <div v-if="f.istanbulOnly.value && facets.sides.length" class="rail subs" role="group" aria-label="İstanbul'da nerede">
         <button v-for="s in facets.sides" :key="s.value!" class="chip small" :aria-pressed="f.state.value.side === s.value" @click="f.setSide(s.value!)">
           {{ s.value }} yakası <span class="count">{{ s.count }}</span>
         </button>
