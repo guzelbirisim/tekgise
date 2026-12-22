@@ -8,9 +8,10 @@ import type { Listing } from '../core/db.ts'
 const file = join(tmpdir(), `tekgise-test-${process.pid}.db`)
 process.env.TEKGISE_DB = file
 
-const { applyDetail, db } = await import('../core/db.ts')
+const { applyDetail, db, recordRun } = await import('../core/db.ts')
 const { build, groupKey } = await import('../core/build.ts')
 const { searchEvents, getEvent } = await import('../core/query.ts')
+const { getStatus } = await import('../core/extras.ts')
 
 const day = (offset: number) => new Date(Date.now() + offset * 86400e3).toISOString().slice(0, 10)
 const D = day(10)
@@ -205,5 +206,12 @@ describe('search', () => {
     build()
     const changes = getEvent(eventOf('biletix', 'bx2'))!.changes as any[]
     expect(changes[0]).toMatchObject({ kind: 'price_drop', old: '1000', new: '700' })
+  })
+
+  it('reports a seller that has nothing stored, with its last error', () => {
+    recordRun('issanat', 'list', 0, false, '404')
+    const seller = getStatus().sources.find(s => s.source === 'issanat')!
+    expect(seller).toMatchObject({ label: 'İş Sanat', events: 0, lastSeen: null, lastGood: null })
+    expect(seller.list).toMatchObject({ ok: 0, note: '404' })
   })
 })

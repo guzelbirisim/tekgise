@@ -1,6 +1,7 @@
 // Saves one small real response per seller under test/fixtures, for the connector tests.
 // Run again (node scripts/fixtures.mjs) when a seller changes its format and a test needs new samples.
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { load } from 'cheerio'
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36'
 const get = async (url, init = {}) => (await fetch(url, { ...init, headers: { 'user-agent': UA, 'accept-language': 'tr-TR', ...init.headers } })).text()
@@ -66,3 +67,9 @@ const urls = [...sitemap.matchAll(/<loc>([^<]+\/etkinlik\/[^<]+)<\/loc>/g)].map(
 const picked = urls.slice(100, 103)
 save('bubilet/sitemap.xml', `<urlset>${picked.map(u => `<url><loc>${u}</loc></url>`).join('')}<url><loc>https://www.bubilet.com.tr/istanbul</loc></url></urlset>`)
 save('bubilet/event.html', await get(picked[0]))
+
+// İş Sanat: next month's calendar entries, and the concerts on the performing arts page.
+const cut = (html, selector, n) => { const $ = load(html); return $(selector).slice(0, n).map((_, el) => $.html(el)).get().join('\n') }
+const nextMonth = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1)).toISOString().slice(0, 7)
+save('issanat/calendar.html', cut(await get(`https://issanat.com.tr/etkinlik-takvimi/?isan_month=${nextMonth}`), '.isan-info', 60))
+save('issanat/stage.html', cut(await get('https://issanat.com.tr/sahne-sanatlari/etkinlikler/'), '.isan-list-row', 8))

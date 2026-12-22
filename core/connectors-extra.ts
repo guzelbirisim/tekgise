@@ -14,35 +14,55 @@ const plain = (html: unknown) => load(`<i>${html ?? ''}</i>`)('i').text().replac
 
 // --- İş Sanat ------------------------------------------------------------------------------
 
-const ISSANAT_API = 'https://issanat.com.tr/wp-json/tribe/events/v1/events'
+const ISSANAT = 'https://issanat.com.tr'
 
-// The API has no venue object; the hall name sits in the excerpt. Every hall is in İstanbul except the Ankara museum.
-const issanatCity = (venue: string) => cityOf(venue) ?? (/İktisadi Bağımsızlık/i.test(venue) ? 'Ankara' : 'İstanbul')
+// The calendar gives a street address, not the hall. The four buildings are far enough apart to tell by it.
+const ISSANAT_HALLS: [RegExp, string][] = [
+  [/Eminönü/i, 'Türkiye İş Bankası Müzesi'], [/Beyoğlu/i, 'Türkiye İş Bankası Resim Heykel Müzesi'],
+  [/Altındağ|Ankara/i, 'İktisadi Bağımsızlık Müzesi'], [/Kuleleri|Levent/i, 'İş Kuleleri Salonu'],
+]
+const issanatKey = (url: string) => url.match(/\/etkinlik\/([^/?#]+)/)?.[1]
 
 const issanat: Connector = {
   source: 'issanat',
   label: 'İş Sanat',
   async list() {
-    const rows: Listing[] = []
-    for (let page = 1; page <= 20; page++) {
-      const j = await fetchJson(`${ISSANAT_API}?per_page=50&page=${page}`)
-      for (const e of j.events ?? []) {
-        if (e.status !== 'publish' || !e.title) continue
-        const venue = plain(e.venue?.venue) || load(e.excerpt ?? '')('.event_list_address').first().text().replace(/\s+/g, ' ').trim()
-        const cost = (e.cost_details?.values ?? []).map(Number).filter((n: number) => n > 0)
-        rows.push({
-          source: 'issanat', sourceId: String(e.id), eventKey: String(e.id), url: e.url,
-          title: plain(e.title), startsAt: e.utc_start_date ? localIso(`${e.utc_start_date.replace(' ', 'T')}Z`) : e.start_date.slice(0, 16).replace(' ', 'T'),
-          venue, city: cityOf(e.venue?.city) ?? issanatCity(venue),
-          lat: coord(e.venue?.geo_lat), lon: coord(e.venue?.geo_lng),
-          priceMin: cost.length ? Math.min(...cost) : null, priceMax: cost.length ? Math.max(...cost) : null,
-          srcCat: (e.categories ?? []).map((c: any) => plain(c.name)).filter((n: string) => !/anasayfa/i.test(n)).join(' / ') || null,
-          image: e.image?.url ?? null,
+    // The performing arts page names the hall and the kind of event; the calendar calls every concert "Etkinlik".
+    // Some dates of a series are left without a kind there; another date with the same title has it.
+    const stage = new Map<string, { hall: string, kind: string }>(), kinds = new Map<string, string>()
+    const $list = load(await fetchText(`${ISSANAT}/sahne-sanatlari/etkinlikler/`))
+    $list('.isan-list-row').each((_, el) => {
+      const key = issanatKey($list(el).find('h3 a').attr('href') ?? '')
+      const kind = plain($list(el).find('[class*="event_list_category"]').html())
+      if (key) stage.set(key, { hall: plain($list(el).find('.event_list_address').html()), kind })
+      if (kind) kinds.set(plain($list(el).find('h3 a').html()), kind)
+    })
+    const rows = new Map<string, Listing>()
+    const now = new Date()
+    for (let m = 0; m < 8; m++) {
+      const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + m, 1)).toISOString().slice(0, 7)
+      const $ = load(await fetchText(`${ISSANAT}/etkinlik-takvimi/?isan_month=${month}`))
+      $('.isan-info').each((_, el) => {
+        const link = $(el).find('.isan-info-title'), url = link.attr('href') ?? '', key = issanatKey(url), title = plain(link.html())
+        // "27 Aralık 2026 11:30 – 12:15", or two full dates for a programme that runs for weeks, listed on its first day.
+        const when = $(el).find('small').first().text().toLocaleLowerCase('tr').match(/(\d{1,2}) (\S+) (\d{4}) (\d{1,2}):(\d{2})/)
+        if (!key || !title || !when || !TR_MONTHS.includes(when[2]!)) return
+        const startsAt = `${when[3]}-${pad(TR_MONTHS.indexOf(when[2]!) + 1)}-${pad(when[1]!)}T${pad(when[4]!)}:${when[5]}`
+        const address = plain($(el).find('p').first().html()), known = stage.get(key)
+        const city = cityOf(address) ?? 'İstanbul'
+        const sourceId = `${key}|${startsAt}`
+        rows.set(sourceId, {
+          source: 'issanat', sourceId, eventKey: key, url, title, startsAt,
+          venue: known?.hall || ISSANAT_HALLS.find(([re]) => re.test(address))?.[1] || address,
+          // Districts are İstanbul's; Ankara's Ulus is also the name of a neighbourhood in Beşiktaş.
+          city, district: city === 'İstanbul' ? districtOf(address) : null,
+          srcCat: known?.kind || kinds.get(title) || plain($(el).find('.isan-badge').html()) || null,
+          // Without the "-300x203" of the thumbnail this is the full picture.
+          image: $(el).find('img').attr('src')?.replace(/-\d+x\d+(?=\.\w+$)/, '') ?? null,
         })
-      }
-      if (page >= (j.total_pages ?? 1) || !j.events?.length) break
+      })
     }
-    return { rows: future(rows), detailed: true }
+    return { rows: future([...rows.values()]), detailed: true }
   },
 }
 

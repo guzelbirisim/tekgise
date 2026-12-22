@@ -1,12 +1,13 @@
 <script setup lang="ts">
 interface Run { at: string, count: number, ok: number, note: string | null }
-interface Source { source: string, label: string, sessions: number, events: number, detailed: number, priced: number, pending: number, failed: number, lastSeen: string, list: Run | null, detail: Run | null }
+interface Source { source: string, label: string, sessions: number, events: number, detailed: number, priced: number, pending: number, failed: number, lastSeen: string | null, lastGood: string | null, list: Run | null, detail: Run | null }
 const { data } = useLazyFetch<{ sources: Source[], totals: any, corrections: number, builtAt: string | null, refreshedAt: string | null }>('/api/status')
 
 const pct = (a: number, b: number) => (b ? `%${Math.round((a / b) * 100)}` : '–')
 // A seller is in trouble when its last listing failed, or when it has not been seen for two days.
 const state = (s: Source) => {
-  if (s.list && !s.list.ok) return { text: s.list.note ?? 'Son liste başarısız', bad: true }
+  if (s.list && !s.list.ok) return { text: `${s.list.note ?? 'Son liste başarısız'}${s.lastGood ? ` (en son ${ago(s.lastGood)} çalıştı)` : ''}`, bad: true }
+  if (!s.lastSeen) return { text: s.list ? 'Kayıtlı etkinlik yok' : 'Hiç çekilmedi', bad: true }
   if (Date.now() - Date.parse(s.lastSeen) > 2 * 86400e3) return { text: `${ago(s.lastSeen)} görüldü`, bad: true }
   if (s.detail && !s.detail.ok) return { text: `Detaylarda sorun: ${s.detail.note}`, bad: true }
   return { text: 'Çalışıyor', bad: false }
@@ -52,7 +53,8 @@ h1 { font-family: var(--display); font-stretch: 76%; font-weight: 800; font-size
 .lead { margin: 14px 0 28px; max-width: 60ch; color: var(--soluk); }
 .row { display: grid; grid-template-columns: 1.1fr 2fr repeat(4, 0.8fr) 1.2fr; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--gece-3); }
 .head { border-top: 0; font-size: 0.82rem; color: var(--soluk); }
-.state { display: inline-flex; align-items: center; gap: 6px; color: #8be0a4; }
+.state { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; color: #8be0a4; }
+.state :deep(svg), .state :deep(.iconify) { flex: none; }
 .state.bad { color: var(--tukendi); }
 .facts { list-style: none; margin: 34px 0 0; padding: 0; display: grid; gap: 8px; color: var(--soluk); }
 .facts strong { color: var(--bilet); }

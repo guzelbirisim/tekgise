@@ -16,8 +16,8 @@ interface Row {
 }
 
 // Which seller's poster and title to prefer when several have the event.
-const IMAGE_ORDER = ['bubilet', 'biletinial', 'bugece', 'mobilet', 'biletino', 'biletix', 'passo', 'biletimgo', 'issanat']
-const TITLE_ORDER = ['biletix', 'bubilet', 'passo', 'biletinial', 'mobilet', 'bugece', 'biletino', 'biletimgo', 'issanat']
+const IMAGE_ORDER = ['bubilet', 'biletinial', 'bugece', 'mobilet', 'biletix', 'passo', 'biletimgo', 'issanat']
+const TITLE_ORDER = ['biletix', 'bubilet', 'passo', 'biletinial', 'mobilet', 'bugece', 'biletimgo', 'issanat']
 const MAX_MINUTES_APART = 90
 const MAX_KM_APART = 1.2
 // "Performers" that are placeholders or organisers rather than an act.

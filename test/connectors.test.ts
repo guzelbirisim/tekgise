@@ -138,11 +138,16 @@ describe('bubilet', () => {
 })
 
 describe('smaller sellers', () => {
-  it('İş Sanat lists events from its REST API', async () => {
-    serve([['issanat.com.tr', 'issanat/events.json']])
+  it('İş Sanat lists its calendar, with hall and category from the performing arts page', async () => {
+    // Every month answers with the same page; repeats collapse.
+    serve([['etkinlik-takvimi', 'issanat/calendar.html'], ['sahne-sanatlari/etkinlikler', 'issanat/stage.html']])
     const { rows } = await connector('issanat').list()
-    expect(rows!.length).toBeGreaterThan(0)
+    expect(rows!.length).toBeGreaterThan(10)
     wellFormed(rows!)
+    expect(new Set(rows!.map(r => r.sourceId)).size).toBe(rows!.length)
+    expect(rows!.find(r => r.eventKey === 'estrella-morente')).toMatchObject({ startsAt: '2027-01-27T20:30', venue: 'İş Kuleleri Salonu', city: 'İstanbul', srcCat: 'Konser' })
+    expect(rows!.filter(r => r.city === 'Ankara').every(r => r.venue === 'İktisadi Bağımsızlık Müzesi' && !r.district)).toBe(true)
+    expect(rows!.filter(r => r.title === 'Parlayan Yıldızlar').every(r => r.srcCat === 'Konser')).toBe(true)
   })
   it('Mobilet lists live events from its search call', async () => {
     serve([['searchEvent', 'mobilet/search.json']])

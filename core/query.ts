@@ -3,7 +3,7 @@ import { CATEGORIES } from './categories.ts'
 import { db, LIST_PRICE_SOURCES } from './db.ts'
 import { editDistance, fold, nowLocal } from './text.ts'
 
-export const SELLER_LABELS: Record<string, string> = { biletix: 'Biletix', passo: 'Passo', bubilet: 'Bubilet', biletinial: 'Biletinial', bugece: 'Bugece', mobilet: 'Mobilet', biletino: 'Biletino', biletimgo: 'BiletimGO', issanat: 'İş Sanat' }
+export const SELLER_LABELS: Record<string, string> = { biletix: 'Biletix', passo: 'Passo', bubilet: 'Bubilet', biletinial: 'Biletinial', bugece: 'Bugece', mobilet: 'Mobilet', biletimgo: 'BiletimGO', issanat: 'İş Sanat' }
 
 export interface SearchParams {
   q?: string

@@ -21,7 +21,7 @@ export function joinNames(names: string[]): string {
 export const mapsUrl = (name: string, city?: string | null) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([name, city].filter(Boolean).join(', '))}`
 
-export const SELLER_NAMES: Record<string, string> = { biletix: 'Biletix', passo: 'Passo', bubilet: 'Bubilet', biletinial: 'Biletinial', bugece: 'Bugece', mobilet: 'Mobilet', biletino: 'Biletino', biletimgo: 'BiletimGO', issanat: 'İş Sanat' }
+export const SELLER_NAMES: Record<string, string> = { biletix: 'Biletix', passo: 'Passo', bubilet: 'Bubilet', biletinial: 'Biletinial', bugece: 'Bugece', mobilet: 'Mobilet', biletimgo: 'BiletimGO', issanat: 'İş Sanat' }
 
 /** "3 saat önce", "dün", "4 gün önce" for an ISO time. */
 export function ago(iso: string | null | undefined): string {

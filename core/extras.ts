@@ -104,9 +104,15 @@ export function getStatus() {
   const d = db()
   const meta = (key: string) => (d.prepare('select value from meta where key = ?').get(key) as any)?.value ?? null
   const lastRun = d.prepare('select at, count, ok, note from runs where source = ? and kind = ? order by at desc limit 1')
-  const sources = (d.prepare(`select source, count(*) as sessions, count(distinct event_key) as events, sum(detailed) as detailed, sum(price_min is not null) as priced, max(last_seen) as lastSeen from listings group by source`).all() as any[]).map((s) => {
-    const fetches = d.prepare('select sum(fetched_at is null) as pending, sum(ok = 0) as failed from fetches where source = ?').get(s.source) as any
-    return { ...s, label: SELLER_LABELS[s.source] ?? s.source, pending: fetches.pending ?? 0, failed: fetches.failed ?? 0, list: lastRun.get(s.source, 'list') ?? null, detail: lastRun.get(s.source, 'detail') ?? null }
+  const lastGood = d.prepare(`select max(at) as at from runs where source = ? and kind = 'list' and ok = 1`)
+  const stored = new Map((d.prepare(`select source, count(*) as sessions, count(distinct event_key) as events, sum(detailed) as detailed, sum(price_min is not null) as priced, max(last_seen) as lastSeen from listings group by source`).all() as any[]).map(s => [s.source as string, s]))
+  // Every seller, also one with nothing stored: that is the one that needs attention.
+  const sources = Object.entries(SELLER_LABELS).map(([source, label]) => {
+    const fetches = d.prepare('select sum(fetched_at is null) as pending, sum(ok = 0) as failed from fetches where source = ?').get(source) as any
+    return {
+      source, sessions: 0, events: 0, detailed: 0, priced: 0, lastSeen: null, ...stored.get(source), label, pending: fetches.pending ?? 0, failed: fetches.failed ?? 0,
+      list: lastRun.get(source, 'list') ?? null, detail: lastRun.get(source, 'detail') ?? null, lastGood: (lastGood.get(source) as any)?.at ?? null,
+    }
   })
   const totals = d.prepare(`select count(*) as events, sum(instr(sellers, ',') > 0) as multiSeller, sum(price_min is null) as unpriced, sum(cat = 'diger') as uncategorised, sum(ongoing) as ongoing from events`).get()
   const corrections = (d.prepare('select count(*) as n from overrides').get() as any).n + (d.prepare('select count(*) as n from cat_overrides').get() as any).n
