@@ -11,8 +11,9 @@ const viaRelay = (host: string) => !!RELAY && RELAY_HOSTS.some(h => host === h |
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36'
 // About two requests a second per host; TEKGISE_GAP_MS sets another gap, for every host.
 const GAP_MS = Number(process.env.TEKGISE_GAP_MS) || 450
-// Bubilet answered 429 after some 900 pages at that pace (2026-12-23).
-const SLOW_HOSTS: Record<string, number> = process.env.TEKGISE_GAP_MS ? {} : { 'www.bubilet.com.tr': 2000 }
+// Hosts with a gap of their own (see trickle.ts). For these a 429 is final: the caller decides when to come back.
+const paced = new Map<string, number>()
+export const setPace = (host: string, gap: number) => { paced.set(host, process.env.TEKGISE_GAP_MS ? GAP_MS : gap) }
 /** How long to leave a host alone after a 429: what it asks for, up to five minutes, or else one minute, then two. */
 const pauseAfter429 = (retryAfter: string | null, attempt: number) => (Number(retryAfter) > 0 ? Math.min(Number(retryAfter), 300) : 60 * (attempt + 1)) * 1000
 const nextSlot = new Map<string, number>()
@@ -21,22 +22,26 @@ export const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 export class HttpError extends Error {
   status: number
-  constructor(status: number, url: string) {
+  /** Seconds the seller asked us to wait, if it said. */
+  retryAfter?: number
+  constructor(status: number, url: string, retryAfter?: string | null) {
     super(`${status} ${url}`)
     this.status = status
+    this.retryAfter = Number(retryAfter) || undefined
   }
 }
 
 export async function fetchText(url: string, init: RequestInit = {}): Promise<string> {
   const host = new URL(url).host
   const at = Math.max(Date.now(), nextSlot.get(host) ?? 0)
-  nextSlot.set(host, at + (SLOW_HOSTS[host] ?? GAP_MS))
+  nextSlot.set(host, at + (paced.get(host) ?? GAP_MS))
   await sleep(Math.max(0, at - Date.now()))
   for (let attempt = 0; ; attempt++) {
     let pause = 4000 * (attempt + 1)
     try {
       const options = { ...init, headers: { 'user-agent': UA, 'accept-language': 'tr-TR,tr;q=0.9', ...init.headers }, signal: AbortSignal.timeout(30000) }
       const res = viaRelay(host) ? await relayFetch(url, { ...options, dispatcher: RELAY } as any) as unknown as Response : await fetch(url, options)
+      if (res.status === 429 && paced.has(host)) throw Object.assign(new HttpError(429, url, res.headers.get('retry-after')), { fatal: true })
       if (res.status === 429) {
         pause = pauseAfter429(res.headers.get('retry-after'), attempt)
         nextSlot.set(host, Math.max(nextSlot.get(host) ?? 0, Date.now() + pause))

@@ -6,6 +6,8 @@ import { cityOf, districtOf, localIso, nowLocal, plainText } from './text.ts'
 export interface Connector {
   source: string
   label: string
+  /** The host of a seller that limits requests: its details are fetched a few at a time all day (trickle.ts). */
+  trickle?: string
   /** Cheap pass over the whole catalogue: rows, or only event keys when the seller has no listing data. */
   list(): Promise<{ rows?: Listing[], keys?: string[], detailed?: boolean }>
   /**
@@ -253,6 +255,7 @@ const BUBILET = 'https://www.bubilet.com.tr'
 const bubilet: Connector = {
   source: 'bubilet',
   label: 'Bubilet',
+  trickle: 'www.bubilet.com.tr',
   async list() {
     const urls = sitemapUrls(await fetchText(`${BUBILET}/sitemap.xml`))
     return { keys: urls.filter(u => /\/etkinlik\//.test(u)).map(u => new URL(u).pathname) }
