@@ -31,7 +31,7 @@ export async function fetchText(url: string, init: RequestInit = {}): Promise<st
   const host = new URL(url).host
   const at = Math.max(Date.now(), nextSlot.get(host) ?? 0)
   nextSlot.set(host, at + (SLOW_HOSTS[host] ?? GAP_MS))
-  await sleep(at - Date.now())
+  await sleep(Math.max(0, at - Date.now()))
   for (let attempt = 0; ; attempt++) {
     let pause = 4000 * (attempt + 1)
     try {

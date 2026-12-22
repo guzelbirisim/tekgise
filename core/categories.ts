@@ -31,7 +31,7 @@ const BILETIX: Record<string, Placed> = {
 }
 const BILETIX_TOP: Record<string, Placed> = { ART: at('tiyatro'), MUSIC: at('konser'), FAMILY: at('cocuk'), OTHER: at('diger'), SPORT: at('spor'), MUSEUM: at('sergi') }
 
-const BILETINIAL: Record<string, Placed> = { 'muzik': at('konser'), 'tiyatro': at('tiyatro'), 'opera-bale': at('opera-dans'), 'etkinlik': at('diger'), 'egitim': at('atolye'), 'stand-up': at('standup'), 'gosteri': at('diger'), 'senfoni': at('konser', 'klasik') }
+const BILETINIAL: Record<string, Placed> = { 'muzik': at('konser'), 'tiyatro': at('tiyatro'), 'opera-bale': at('opera-dans'), 'etkinlik': at('diger'), 'egitim': at('atolye'), 'stand-up': at('standup'), 'gosteri': at('diger'), 'senfoni': at('konser', 'klasik'), 'spor': at('spor') }
 
 // Genre words that sellers use freely; matched against the folded label.
 const GENRE_WORDS: [RegExp, Placed][] = [
@@ -79,6 +79,9 @@ const TITLE_RULES: [RegExp, Placed][] = [
   [/\b(b2b|dj|techno|afterparty|party|parti)\b/, at('parti')],
   [/\b(opera\w*)\b/, at('opera-dans', 'opera')], [/\b(bale\w*)\b/, at('opera-dans', 'bale')],
   [/\b(sergi\w*|muze\w*)\b/, at('sergi')],
+  [/\b(film gosterimi|film kulubu|sinema geceleri)\b/, at('film')],
+  [/\bquiz night\b|\byilbasi (eglencesi|partisi|balosu)\b/, at('parti')],
+  [/\b(konferans\w*|seminer\w*)\b/, at('atolye', 'seminer')],
 ]
 
 /** Rule 4: words in the title. Used to add a sub-category, or to rescue something a seller filed under "other". */
