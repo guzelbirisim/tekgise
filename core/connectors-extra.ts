@@ -21,7 +21,7 @@ const ISSANAT_HALLS: [RegExp, string][] = [
   [/Eminönü/i, 'Türkiye İş Bankası Müzesi'], [/Beyoğlu/i, 'Türkiye İş Bankası Resim Heykel Müzesi'],
   [/Altındağ|Ankara/i, 'İktisadi Bağımsızlık Müzesi'], [/Kuleleri|Levent/i, 'İş Kuleleri Salonu'],
 ]
-const issanatKey = (url: string) => url.match(/\/etkinlik\/([^/?#]+)/)?.[1]
+const issanatKey = (href?: string) => href?.match(/^(?:https:\/\/(?:www\.)?issanat\.com\.tr)?\/etkinlik\/([\w%-]+)\/?(?:[?#]|$)/)?.[1]
 
 const issanat: Connector = {
   source: 'issanat',
@@ -32,7 +32,7 @@ const issanat: Connector = {
     const stage = new Map<string, { hall: string, kind: string }>(), kinds = new Map<string, string>()
     const $list = load(await fetchText(`${ISSANAT}/sahne-sanatlari/etkinlikler/`))
     $list('.isan-list-row').each((_, el) => {
-      const key = issanatKey($list(el).find('h3 a').attr('href') ?? '')
+      const key = issanatKey($list(el).find('h3 a').attr('href'))
       const kind = plain($list(el).find('[class*="event_list_category"]').html())
       if (key) stage.set(key, { hall: plain($list(el).find('.event_list_address').html()), kind })
       if (kind) kinds.set(plain($list(el).find('h3 a').html()), kind)
@@ -43,7 +43,7 @@ const issanat: Connector = {
       const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + m, 1)).toISOString().slice(0, 7)
       const $ = load(await fetchText(`${ISSANAT}/etkinlik-takvimi/?isan_month=${month}`))
       $('.isan-info').each((_, el) => {
-        const link = $(el).find('.isan-info-title'), url = link.attr('href') ?? '', key = issanatKey(url), title = plain(link.html())
+        const link = $(el).find('.isan-info-title'), key = issanatKey(link.attr('href')), title = plain(link.html())
         // "27 Aralık 2026 11:30 – 12:15", or two full dates for a programme that runs for weeks, listed on its first day.
         const when = $(el).find('small').first().text().toLocaleLowerCase('tr').match(/(\d{1,2}) (\S+) (\d{4}) (\d{1,2}):(\d{2})/)
         if (!key || !title || !when || !TR_MONTHS.includes(when[2]!)) return
@@ -52,7 +52,7 @@ const issanat: Connector = {
         const city = cityOf(address) ?? 'İstanbul'
         const sourceId = `${key}|${startsAt}`
         rows.set(sourceId, {
-          source: 'issanat', sourceId, eventKey: key, url, title, startsAt,
+          source: 'issanat', sourceId, eventKey: key, url: `${ISSANAT}/etkinlik/${key}/`, title, startsAt,
           venue: known?.hall || ISSANAT_HALLS.find(([re]) => re.test(address))?.[1] || address,
           // Districts are İstanbul's; Ankara's Ulus is also the name of a neighbourhood in Beşiktaş.
           city, district: city === 'İstanbul' ? districtOf(address) : null,

@@ -149,6 +149,13 @@ describe('smaller sellers', () => {
     expect(rows!.filter(r => r.city === 'Ankara').every(r => r.venue === 'İktisadi Bağımsızlık Müzesi' && !r.district)).toBe(true)
     expect(rows!.filter(r => r.title === 'Parlayan Yıldızlar').every(r => r.srcCat === 'Konser')).toBe(true)
   })
+  it('İş Sanat links only to its own event pages', async () => {
+    const page = (href: string) => `<div class="isan-info"><small>27 Ocak 2027 20:30 – 22:00</small><a class="isan-info-title" href="${href}">X</a><p>Levent</p></div>`
+    const hrefs = ['https://issanat.com.tr/etkinlik/iyi/', '/etkinlik/goreli/', 'javascript:alert(1)//etkinlik/a/', 'https://evil.test/etkinlik/b/', 'https://issanat.com.tr.evil.test/etkinlik/c/']
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(hrefs.map(page).join(''))))
+    const { rows } = await connector('issanat').list()
+    expect(rows!.map(r => r.url)).toEqual(['https://issanat.com.tr/etkinlik/iyi/', 'https://issanat.com.tr/etkinlik/goreli/'])
+  })
   it('Mobilet lists live events from its search call', async () => {
     serve([['searchEvent', 'mobilet/search.json']])
     const { rows } = await connector('mobilet').list()
