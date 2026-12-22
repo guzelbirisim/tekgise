@@ -32,7 +32,7 @@ export default defineNuxtConfig({
     },
   },
   // The daily refresh runs inside the server at 05:00 (server time), so it only happens while the site is up.
-  // Sellers that limit requests get a small batch every 20 minutes instead.
-  nitro: { experimental: { tasks: true }, scheduledTasks: { '0 5 * * *': ['refresh'], '*/20 * * * *': ['trickle'] } },
+  // Sellers that limit requests are read all day, as fast as they allow (core/trickle.ts); the task looks every minute whether there is work.
+  nitro: { experimental: { tasks: true }, scheduledTasks: { '0 5 * * *': ['refresh'], '* * * * *': ['trickle'] } },
   typescript: { tsConfig: { compilerOptions: { allowImportingTsExtensions: true } } },
 })

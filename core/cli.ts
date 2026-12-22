@@ -3,7 +3,7 @@
 //   pnpm ingest detail [max] [src]   expensive pass: prices and coordinates, up to `max` events per seller
 //   pnpm ingest build                merge listings into events
 //   pnpm ingest all [max]            the full refresh the server also runs every morning
-//   pnpm ingest trickle              one small batch from the sellers that limit requests (the server does this every 20 minutes)
+//   pnpm ingest trickle              read what is due from the sellers that limit requests (the server does this all day)
 //   pnpm ingest key                  print the admin key that unlocks corrections from other devices
 //   pnpm ingest notify               send pending alerts to Telegram
 //   pnpm ingest genres [max]         look up genres for artists no seller labelled

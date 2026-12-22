@@ -27,6 +27,8 @@ function fillPrices(rows: Listing[]): Listing[] {
 /** Every session of one event, from the seller. */
 export const fetchDetail = async (c: Connector, key: string) => fillPrices(await c.detail!(key, stubFor(c.source, key), rowsFor(c.source, key)))
 
+const listedWithin = (source: string, hours: number) => !!db().prepare(`select 1 from runs where source = ? and kind = 'list' and ok = 1 and at > ? limit 1`).get(source, new Date(Date.now() - hours * 3600e3).toISOString())
+
 /** Cheap pass: every seller's catalogue. */
 export async function list(only?: string) {
   await Promise.all(CONNECTORS.filter(c => !only || c.source === only).map(async (c) => {
@@ -49,6 +51,8 @@ export async function list(only?: string) {
     }
     catch (e: any) {
       log(c.label, 'list failed:', e.message)
+      // A seller that limits requests may refuse just now; its last catalogue will do for another day.
+      if (c.trickle && e.status === 429 && listedWithin(c.source, 48)) return
       recordRun(c.source, 'list', 0, false, String(e.message).slice(0, 200))
     }
   }))
