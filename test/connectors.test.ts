@@ -137,6 +137,17 @@ describe('bubilet', () => {
   })
 })
 
+describe('http', () => {
+  it('waits as long as a 429 asks before trying again', async () => {
+    const { fetchText } = await import('../core/http.ts')
+    const answers = [new Response('', { status: 429, headers: { 'retry-after': '1' } }), new Response('ok')]
+    vi.stubGlobal('fetch', vi.fn(async () => answers.shift()!))
+    const started = performance.now()
+    expect(await fetchText('https://busy.test/')).toBe('ok')
+    expect(performance.now() - started).toBeGreaterThan(900)
+  })
+})
+
 describe('smaller sellers', () => {
   it('İş Sanat lists its calendar, with hall and category from the performing arts page', async () => {
     // Every month answers with the same page; repeats collapse.
