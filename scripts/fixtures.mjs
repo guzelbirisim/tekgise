@@ -11,7 +11,7 @@ const save = (path, body) => {
   console.log('saved', file)
 }
 
-// Biletix: three search documents and the page of the first event.
+// Biletix: three search documents, and the sessions and detail of the first event.
 const today = new Date().toISOString().slice(0, 10)
 const solr = JSON.parse(await get('https://www.biletix.com/solr/tr/select', {
   method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -19,7 +19,9 @@ const solr = JSON.parse(await get('https://www.biletix.com/solr/tr/select', {
 }))
 solr.response.numFound = solr.response.docs.length
 save('biletix/solr.json', solr)
-save('biletix/event.html', await get(`https://www.biletix.com/etkinlik/${solr.response.docs[0].id}/TURKIYE/tr`))
+const BILETIX = 'https://www.biletix.com/wbtxapi/api/v1/bxcached/event'
+for (const [name, call] of [['performances', 'getPerformanceList'], ['detail', 'getEventDetail']])
+  save(`biletix/${name}.json`, JSON.parse(await get(`${BILETIX}/${call}/${solr.response.docs[0].id}/INTERNET/tr`)))
 
 // Passo: genres, three events, one detail.
 const passoHeaders = { 'accept': 'application/json', 'content-type': 'application/json', 'currentculture': 'tr-TR', 'referer': 'https://www.passo.com.tr/' }

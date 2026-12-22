@@ -21,6 +21,15 @@ const future = (rows: Listing[]) => { const now = nowLocal().slice(0, 10); retur
 // --- Biletix -------------------------------------------------------------------------------
 
 const BILETIX_IMG = 'https://www.biletix.com/static/images/live/event/eventimages/'
+const BILETIX_API = 'https://www.biletix.com/wbtxapi/api/v1/bxcached/event'
+// Sessions nobody can buy: sales closed, cancelled, over. The API's `active` flag is false even for sessions on sale.
+const BILETIX_GONE = ['s00_closed', 's04_cancelled', 's13_old_over']
+
+async function biletixApi(call: string, eventKey: string) {
+  const j = await fetchJson(`${BILETIX_API}/${call}/${eventKey}/INTERNET/tr`, { headers: { accept: 'application/json' } })
+  if (j.status !== 'SUCCESS') throw new Error(`biletix ${call} ${eventKey}: ${j.status ?? 'no status'}`)
+  return j.data
+}
 
 const biletix: Connector = {
   source: 'biletix',
@@ -52,17 +61,12 @@ const biletix: Connector = {
   },
   async detail(eventKey, stub) {
     if (!stub) return []
-    const html = await fetchText(stub.url)
-    const state = html.match(/<script id="ng-state"[^>]*>([\s\S]*?)<\/script>/)
-    if (!state) return []
-    let info: any, perfs: any[] = []
-    for (const v of Object.values<any>(JSON.parse(state[1]!))) {
-      if (typeof v?.u !== 'string') continue
-      if (v.u.includes('/getEventDetail/')) info = v.b?.data
-      if (v.u.includes('/getPerformanceList/')) perfs = v.b?.data ?? []
-    }
-    if (!info || !perfs.length) return []
-    return future(perfs.filter(p => p.active !== false).map(p => ({
+    // The event page fetches these in the browser; since December 2026 its HTML rarely carries them.
+    const perfs: any[] = await biletixApi('getPerformanceList', eventKey) ?? []
+    if (!perfs.length) return []
+    const info = await biletixApi('getEventDetail', eventKey)
+    if (!info) return []
+    return future(perfs.filter(p => !BILETIX_GONE.includes(p.status)).map(p => ({
       ...stub,
       sourceId: `${eventKey}:${p.performanceCode}`,
       title: info.eventName ?? stub.title,

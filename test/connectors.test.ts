@@ -42,14 +42,23 @@ describe('biletix', () => {
     expect(rows![0]!.srcCat).toMatch(/\$MUSIC$/)
     expect(rows![0]!.city).toBeTruthy()
   })
-  it('reads sessions, price and coordinates from the event page', async () => {
-    serve([['/solr/tr/select', 'biletix/solr.json'], ['/etkinlik/', 'biletix/event.html']])
+  it('reads sessions, price and coordinates from the event API', async () => {
+    serve([['/solr/tr/select', 'biletix/solr.json'], ['/getPerformanceList/', 'biletix/performances.json'], ['/getEventDetail/', 'biletix/detail.json']])
     const stub = (await connector('biletix').list()).rows![0]!
     const rows = await connector('biletix').detail!(stub.eventKey, stub)
     expect(rows.length).toBeGreaterThan(0)
     wellFormed(rows)
     expect(rows[0]!.lat).toBeGreaterThan(30)
     expect(rows.some(r => (r.priceMin ?? 0) > 0)).toBe(true)
+  })
+  it('keeps sessions on sale that are marked inactive and drops the ones that are over', async () => {
+    serve([['/solr/tr/select', 'biletix/solr.json']])
+    const stub = (await connector('biletix').list()).rows![0]!
+    const sample = JSON.parse(fixture('biletix/performances.json')).data[0]
+    const data = ['s01_onsale', 's02_soldout', 's00_closed', 's04_cancelled', 's13_old_over'].map((status, i) => ({ ...sample, status, performanceCode: String(i), active: false }))
+    vi.stubGlobal('fetch', vi.fn(async (url: string | URL) => new Response(String(url).includes('/getPerformanceList/') ? JSON.stringify({ status: 'SUCCESS', data }) : fixture('biletix/detail.json'))))
+    const rows = await connector('biletix').detail!(stub.eventKey, stub)
+    expect(rows.map(r => r.soldOut)).toEqual([false, true])
   })
 })
 
