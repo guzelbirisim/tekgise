@@ -4,8 +4,8 @@
 #   tekgise-deploy now SHA     put this pushed commit live without waiting for GitHub's tests
 #   tekgise-deploy rollback    go back to the version before; auto leaves it there until the next push
 #
-# Needs no key: the repository is public. The build runs as its own user, which cannot see the site's data or the
-# private network. The site's data (/opt/tekgise/data) is never touched.
+# Needs no key: the repository is public. The build runs as its own user, which cannot see the site's data, the
+# private network or other services on this machine. The site's data (/opt/tekgise/data) is never touched.
 set -euo pipefail
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 umask 022
@@ -46,17 +46,17 @@ build() {
   rm -rf /opt/tekgise-next
   install -d -o tekgise-build -g tekgise-build "$next"
   systemd-run --quiet --wait --pipe --collect --unit=tekgise-build \
-    -p User=tekgise-build -p Group=tekgise-build -p WorkingDirectory="$next" -p CacheDirectory=tekgise-build \
+    -p User=tekgise-build -p Group=tekgise-build -p WorkingDirectory="$next" \
     -p ProtectSystem=strict -p ReadWritePaths="$next" -p InaccessiblePaths="$live/data -/opt/warp-proxy -/etc/cloudflared" \
     -p ProtectHome=yes -p PrivateTmp=yes -p PrivateDevices=yes -p NoNewPrivileges=yes -p CapabilityBoundingSet= \
     -p ProtectKernelTunables=yes -p ProtectKernelModules=yes -p ProtectControlGroups=yes -p ProtectProc=invisible \
-    -p 'IPAddressDeny=10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 fc00::/7 fe80::/10' \
+    -p 'IPAddressDeny=127.0.0.0/8 ::1/128 100.64.0.0/10 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 fc00::/7 fe80::/10' -p IPAddressAllow=127.0.0.53/32 \
     -p Nice=10 -p MemoryMax=2200M -p RuntimeMaxSec=600 \
-    -E HOME=/var/cache/tekgise-build -E CI=1 -E NUXT_TELEMETRY_DISABLED=1 -E PATH=/usr/local/bin:/usr/bin:/bin \
+    -E HOME=/var/tmp -E CI=1 -E NUXT_TELEMETRY_DISABLED=1 -E PATH=/usr/local/bin:/usr/bin:/bin \
     /bin/bash -c 'set -euo pipefail
       curl -fsSL --retry 3 -m 60 "https://codeload.github.com/$1/tar.gz/$2" | tar xz --strip-components=1 --no-same-owner
-      # Copies, not links: a later build must not be able to change files the live site uses.
-      pnpm install --frozen-lockfile --package-import-method=copy --store-dir /var/cache/tekgise-build/store
+      # /var/tmp is private to this one build, so nothing it leaves behind can reach the next.
+      pnpm install --frozen-lockfile --package-import-method=copy --store-dir /var/tmp/store
       pnpm build' build "$repo" "$1" < /dev/null > "$state/build.log" 2>&1
 }
 
