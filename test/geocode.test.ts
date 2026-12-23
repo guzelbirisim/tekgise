@@ -7,7 +7,7 @@ const file = join(tmpdir(), `tekgise-geocode-${process.pid}.db`)
 process.env.TEKGISE_DB = file
 const { applyDetail, db } = await import('../core/db.ts')
 const { build } = await import('../core/build.ts')
-const { geocode, isAddress, isHall, streetQuery } = await import('../core/geocode.ts')
+const { geocode, isAddress, isHall, streetQueries, streetQuery } = await import('../core/geocode.ts')
 
 const bigudi = { name: 'Bigudi Club', city: 'İstanbul', address: 'Bekar Sokak No: 23 - Taksim - Beyoğlu / İstanbul' }
 const poi = { lat: '41.0365', lon: '28.9830', name: 'Bigudi Club', category: 'amenity', type: 'nightclub', display_name: 'Bigudi Club, 23, Bekar Sokak, Beyoğlu, İstanbul, Marmara Bölgesi, 34435, Türkiye' }
@@ -19,6 +19,11 @@ describe('reading answers', () => {
     expect(streetQuery('Kazımdirik Mahallesi 372/32 Sokak - Bornova / İzmir', 'İzmir')).toBe('372/32 Sokak, Bornova, İzmir')
     expect(streetQuery('Mimar Sinan Mahallesi Selamiali Efendi Caddesi No: 67A - Üsküdar / İstanbul', 'İstanbul')).toBe('Selamiali Efendi Caddesi 67, Üsküdar, İstanbul')
     expect(streetQuery('Merkez / Konya', 'Konya')).toBeNull()
+  })
+  it('also tries the other spelling of a named street', () => {
+    expect(streetQueries('Meşrutiyet Mahallesi Konur Sokak No: 33 - Çankaya / Ankara', 'Ankara')).toEqual(['Konur Sokak 33, Çankaya, Ankara', 'Konur Sokağı, Çankaya, Ankara'])
+    expect(streetQueries('Aksoy Mahallesi 1756. Sokak No: 13 - Karşıyaka / İzmir', 'İzmir')).toHaveLength(1)
+    expect(streetQueries('Kadırgalar Caddesi No: 1 - Beşiktaş / İstanbul', 'İstanbul')).toHaveLength(1)
   })
   it('accepts the hall only by name, city and district', () => {
     expect(isHall(poi, bigudi)).toBe(true)
@@ -69,7 +74,7 @@ describe('geocode', () => {
     const ask = vi.fn(async () => Response.json([]))
     vi.stubGlobal('fetch', ask)
     await geocode(0); await geocode(0)
-    expect(ask).toHaveBeenCalledTimes(2)
+    expect(ask).toHaveBeenCalledTimes(3)
   })
   it('stops for a day when refused, and is off without a setting', async () => {
     const ask = vi.fn(async () => new Response('', { status: 429 }))

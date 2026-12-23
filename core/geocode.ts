@@ -35,6 +35,16 @@ export function streetQuery(address: string | null, city: string): string | null
   return [number ? `${street} ${number}` : street, district === line || fold(district) === fold(city) ? null : district, city].filter(Boolean).join(', ')
 }
 
+/** The street as written, then under its other spelling: OpenStreetMap has "Konur Sokağı" and does not find it as "Konur Sokak". Numbered streets have one form. */
+export function streetQueries(address: string | null, city: string): string[] {
+  const first = streetQuery(address, city)
+  if (!first) return []
+  const [street, ...rest] = first.split(', ')
+  const name = street!.replace(/ \d+$/, '')
+  const other = /\d\.? sokak$/i.test(name) ? null : / sokak$/i.test(name) ? name.replace(/sokak$/i, 'Sokağı') : / sokağı$/i.test(name) ? name.replace(/sokağı$/i, 'Sokak') : null
+  return other ? [first, [other, ...rest].join(', ')] : [first]
+}
+
 const sizeKm = (h: Hit) => {
   const [s, n, w, e] = (h.boundingbox ?? []).map(Number)
   return e == null || w == null ? Infinity : Math.hypot((n! - s!) * 111, (e - w) * 85)
@@ -89,10 +99,10 @@ export async function geocode(pause = PAUSE_MS) {
       const key = hallKey(hall.city, hall.name)
       // An online event is nowhere.
       if (known.has(key) || /\b(online|cevrim ?ici|zoom)\b/.test(fold(hall.name))) continue
-      const street = streetQuery(hall.address, hall.city)
-      if (asked && asked + (street ? 2 : 1) > PER_RUN) break
+      const streets = streetQueries(hall.address, hall.city)
+      if (asked && asked + 1 + streets.length > PER_RUN) break
       let hit = (await search(`${hall.name}, ${hall.city}`)).find(h => isHall(h, hall))
-      if (!hit && street) hit = (await search(street)).find(h => isAddress(h, hall))
+      for (const q of streets) hit ??= (await search(q)).find(h => isAddress(h, hall))
       d.prepare('insert or replace into geocodes (key, lat, lon, found, at) values (?, ?, ?, ?, ?)').run(key, hit ? Number(hit.lat) : null, hit ? Number(hit.lon) : null, hit?.display_name ?? null, new Date().toISOString())
       if (hit) found++
       if (asked >= PER_RUN) break
