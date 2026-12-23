@@ -44,6 +44,16 @@ beforeAll(() => {
   put(listing('biletix', 'bx5', 'DJ Gecesi', { srcCat: 'party$MUSIC', priceMin: 60, venue: 'Kulüp X' }))
   put(listing('bubilet', '/istanbul/etkinlik/dj-gecesi', 'DJ Gecesi', { srcCat: 'Konser', priceMin: 456, venue: 'Kulüp X' }))
 
+  // Two clubs in one street, one hall under two spellings, and a seller without coordinates.
+  put(listing('biletix', 'v1', 'Gece Bir', { srcCat: 'party$MUSIC', venue: 'Dorock XL Kadıköy', lat: 40.99, lon: 29.026, startsAt: `${day(20)}T21:00` }))
+  put(listing('biletix', 'v2', 'Gece İki', { srcCat: 'party$MUSIC', venue: 'The Wall Saloon Kadıköy', lat: 40.9903, lon: 29.0262, startsAt: `${day(21)}T21:00` }))
+  put(listing('bubilet', '/istanbul/etkinlik/v3', 'Gece Üç', { srcCat: 'Parti', venue: 'The Wall Performance', lat: 40.9903, lon: 29.0263, startsAt: `${day(22)}T21:00` }))
+  put(listing('biletimgo', 'v4', 'Gece Dört', { srcCat: 'Parti', venue: 'Dorock XL Kadıköy', lat: null, lon: null, startsAt: `${day(23)}T21:00` }))
+  // No city, but the coordinates or the hall's other listings give it.
+  put(listing('bugece', 'v5', 'Kordon Gecesi', { venue: 'Kordon Bar', city: null, lat: 38.43, lon: 27.14, startsAt: `${day(24)}T21:00` }))
+  put(listing('passo', 'v6', 'Gece Altı', { venue: 'The Wall Performance', city: null, lat: 0, lon: 0, startsAt: `${day(25)}T21:00` }))
+  put(listing('biletix', 'v7', 'Test etkinliği Nagios', { venue: 'Kordon Bar', startsAt: `${day(26)}T21:00` }))
+
   // Bubilet's placeholder performer is not an artist.
   put(listing('bubilet', '/ankara/etkinlik/oyun', 'Bir Oyun', { srcCat: 'Tiyatro', city: 'Ankara', venue: 'Sahne Ankara', performers: ['Sanatçı'], lat: 39.9, lon: 32.85 }))
 
@@ -213,5 +223,16 @@ describe('search', () => {
     const seller = getStatus().sources.find(s => s.source === 'issanat')!
     expect(seller).toMatchObject({ label: 'İş Sanat', events: 0, lastSeen: null, lastGood: null })
     expect(seller.list).toMatchObject({ ok: 0, note: '404' })
+  })
+
+  it('names each hall by its own name, and shares what is known about a hall between sellers', () => {
+    const ev = (source: string, key: string) => db().prepare('select venue, venue_slug, city, lat from events where id = ?').get(eventOf(source, key)) as any
+    expect(ev('biletix', 'v1').venue).toBe('Dorock XL Kadıköy')
+    expect(ev('biletix', 'v2').venue).toMatch(/Wall/)
+    expect(ev('biletix', 'v2').venue_slug).toBe(ev('bubilet', '/istanbul/etkinlik/v3').venue_slug)
+    expect(ev('biletimgo', 'v4').lat).toBe(40.99)
+    expect(ev('bugece', 'v5').city).toBe('İzmir')
+    expect(ev('passo', 'v6').city).toBe('İstanbul')
+    expect(eventOf('biletix', 'v7')).toBeNull()
   })
 })

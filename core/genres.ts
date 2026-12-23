@@ -18,6 +18,20 @@ const TAG_RULES: [RegExp, string][] = [
   [/world|ethnic|flamenco|latin|balkan/, 'dunya'],
 ]
 
+/** Well-known acts that MusicBrainz has no usable genre for. Used last, after what sellers say and what was looked up. */
+export const KNOWN_GENRES = new Map(Object.entries({
+  rap: 'sagopa-kajmer sehinsah taladro sancak kayra lvbel-c5 eypio cakal',
+  pop: 'tugkan feride-hilal-akin murat-boz melek-mosso buray ferhat-gocer erol-evgin goksel zeynep-bastik irem-derici hadise gulsen funda-arar burak-kut cem-belevi reyhan-karaca grup-gundogarken',
+  rock: 'model pera kurtalan-ekspres umut-kaya direc-t',
+  metal: 'tarja-turunen',
+  alternatif: 'can-kazaz ikiye-on-kala',
+  thm: 'coskun-sabah cevdet-bagca tolga-sag erdal-erzincan tolga-candar incesaz oguz-aksac zara emel-sayin',
+  arabesk: 'emrah',
+  klasik: 'hakan-aysev',
+  caz: 'ferit-odman',
+  dunya: 'kolektif-istanbul ayhan-sicimoglu',
+}).flatMap(([sub, slugs]) => slugs.split(' ').map(slug => [slug, sub] as const)))
+
 function genreOf(tags: { name: string, count: number }[]): string | null {
   for (const tag of [...tags].sort((a, b) => b.count - a.count)) {
     const name = fold(tag.name)

@@ -70,12 +70,19 @@ export function kmFromCity(city: string, lat: number, lon: number): number | nul
 // Large provinces put venues up to about 160 km from the main city (Alanya, Bodrum); beyond that the two disagree.
 const FAR_KM = 190
 
+/** The province a point is in, or null where two are about as close: their borders are not known here. */
+export function provinceAt(lat: number, lon: number): string | null {
+  const [first, second] = CENTRE_LIST.map(([city, [a, b]]) => ({ city, km: km(lat, lon, a, b) })).sort((a, b) => a.km - b.km)
+  return first!.km <= 70 && second!.km >= first!.km * 1.25 ? first!.city : null
+}
+
 /**
  * Settles a city that contradicts the coordinates. When the venue's own name names the city, the coordinates are the
  * mistake and are dropped; when the coordinates sit close to another province's city, the city is the mistake.
  */
 export function settlePlace(r: { city: string | null, venue: string, lat: number | null, lon: number | null }) {
-  if (!r.city || r.lat == null || r.lon == null) return
+  if (r.lat == null || r.lon == null) return
+  if (!r.city) { r.city = provinceAt(r.lat, r.lon); return }
   const off = kmFromCity(r.city, r.lat, r.lon)
   if (off == null || off <= FAR_KM) return
   const named = cityOf(r.venue)

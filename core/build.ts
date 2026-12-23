@@ -1,10 +1,11 @@
 // Turns raw listings into merged events: the same show at the same venue, whoever sells it.
 import { createHash } from 'node:crypto'
-import { CATEGORY_BY_ID, fromSeller, fromTitle } from './categories.ts'
+import { CATEGORY_BY_ID, fromSeller, fromTitle, genreFromTitle, notAConcert } from './categories.ts'
 import type { Placed } from './categories.ts'
 import { db, LIST_PRICE_SOURCES, tx } from './db.ts'
+import { KNOWN_GENRES } from './genres.ts'
 import { fixCoords, settlePlace } from './places.ts'
-import { cityOf, cleanTitle, districtOf, fold, istanbulSide, km, namedDistrict, nowLocal, slugify, tidy, titleTokens, venueTokens } from './text.ts'
+import { cityOf, cleanTitle, districtOf, fold, istanbulSide, km, namedDistrict, NOT_AN_EVENT, nowLocal, slugify, tidy, titleTokens, venueTokens } from './text.ts'
 
 interface Row {
   id: number, source: string, event_key: string, title: string, starts_at: string, venue: string, city: string | null
@@ -28,14 +29,27 @@ const A_PLACE_OR_COMPANY = /\b(tiyatro\w*|sahne\w*|muze\w*|turlari|salonu|festiv
 const TITLE_IS_ARTIST = new Set(['konser', 'standup', 'parti', 'festival'])
 // One act cannot be on two stages at once, so for these a matching name and hour is enough even when sellers disagree on the hall.
 const ONE_ACT = new Set(['konser', 'standup'])
-// Things sellers list that are not a show: season tickets, gift points.
-const NOT_AN_EVENT = /\b(kombine\w*|sezon kart\w*|bipuan|hediye ceki|gift card)\b/
 // A seller's price this far below the others for the same session is almost never the same ticket.
 const SUSPECT_RATIO = 0.35
 
 /** Identifies one seller's event at one venue. Hand corrections are stored against these keys. */
 export const groupKey = (r: { source: string, event_key: string, city: string | null, venue: string }) => `${r.source}|${r.event_key}|${r.city ?? ''}|${fold(r.venue)}`
 export const titleKey = (title: string) => titleTokens(title).join(' ') || fold(title)
+
+/** The initials a hall may be known by: "House Of Performance" is HOP. */
+function acronymsOf(venue: string): string[] {
+  const initials = fold(venue).split(' ').map(w => w[0]).join('')
+  const starts = [3, 4, 5].filter(n => initials.length >= n).map(n => initials.slice(0, n))
+  // "RHM" is the end of "Türkiye İş Bankası Resim Heykel Müzesi". Every "… Kültür Merkezi" ends alike, so those do not count.
+  return initials.length > 3 && !initials.endsWith('km') ? [...starts, initials.slice(-3)] : starts
+}
+
+/** Two spellings of one hall share a word that is more than a place name, or one is the other's initials. */
+function relatedNames(a: string, b: string): boolean {
+  const own = (v: string) => venueTokens(v).filter(t => !cityOf(t) && !districtOf(t))
+  const x = own(a), y = own(b)
+  return x.some(t => y.includes(t)) || x.some(t => acronymsOf(b).includes(t)) || y.some(t => acronymsOf(a).includes(t))
+}
 
 function sameTitle(a: Row, b: Row): boolean {
   if (!a.tok.length || !b.tok.length) return false
@@ -146,6 +160,7 @@ function place(rows: Row[], title: string): Placed {
     cat = hint.cat
     sub = hint.sub ?? sub
   }
+  if (cat === 'konser' && !sub) return notAConcert(title) ?? { cat, sub }
   return { cat, sub }
 }
 
@@ -206,6 +221,14 @@ export function build({ record = true } = {}) {
       return true
     })
 
+  // A row with no city takes it from the hall, when every other listing at a hall of that name is in one city.
+  const hallCities = new Map<string, Set<string>>()
+  for (const r of rows) if (r.city) hallCities.set(fold(r.venue), (hallCities.get(fold(r.venue)) ?? new Set()).add(r.city))
+  for (const r of rows) {
+    const cities = !r.city && venueTokens(r.venue).length ? hallCities.get(fold(r.venue)) : undefined
+    if (cities?.size === 1) r.city = [...cities][0]!
+  }
+
   // A seller's own event at one venue is one group; sessions never split it.
   const groupIndex = new Map<string, number>()
   for (const r of rows) {
@@ -213,8 +236,7 @@ export function build({ record = true } = {}) {
     if (!r.city && namedDistrict(r.venue)) r.city = 'İstanbul'
     r.tok = titleTokens(r.title)
     r.vtok = venueTokens(r.venue)
-    const initials = fold(r.venue).split(' ').map(w => w[0]).join('')
-    r.acronyms = [3, 4, 5].filter(n => initials.length >= n).map(n => initials.slice(0, n))
+    r.acronyms = acronymsOf(r.venue)
     r.minutes = Number(r.starts_at.slice(11, 13)) * 60 + Number(r.starts_at.slice(14, 16))
     r.cat = fromSeller(r.source, r.src_cat)?.cat ?? null
     r.suspect = false
@@ -332,7 +354,8 @@ export function build({ record = true } = {}) {
     }
   }
 
-  // Venues: sellers spell the same hall differently, so events are grouped by where the hall is, then by name.
+  // Venues: sellers spell the same hall differently, so halls a few steps apart are one when their names are related.
+  // Distance alone is not enough: Kadıköy has several clubs in one street.
   interface Venue { slug: string, names: string[], city: string | null, lat: number | null, lon: number | null, events: number }
   const venues: Venue[] = []
   const venueByKey = new Map<string, Venue>()
@@ -345,7 +368,7 @@ export function build({ record = true } = {}) {
     const geo = b.rows.find(r => r.lat != null && r.lon != null)
     const key = `${city ?? ''}|${venueTokens(name).join(' ') || fold(name)}`
     let venue = venueByKey.get(key)
-    if (!venue && geo) venue = (venuesByCity.get(city ?? '') ?? []).find(v => v.lat != null && km(v.lat, v.lon!, geo.lat!, geo.lon!) <= 0.12)
+    if (!venue && geo) venue = (venuesByCity.get(city ?? '') ?? []).find(v => v.lat != null && km(v.lat, v.lon!, geo.lat!, geo.lon!) <= 0.12 && v.names.some(n => relatedNames(n, name)))
     if (!venue) {
       let slug = slugify(`${name} ${city ?? ''}`)
       while (venueSlugs.has(slug)) slug += '-2'
@@ -361,13 +384,13 @@ export function build({ record = true } = {}) {
     b.venueSlug = venue.slug
   }
 
-  // An artist that some seller filed under a genre keeps that genre everywhere; a looked-up genre fills what is left.
+  // An artist that some seller filed under a genre keeps that genre everywhere; then the title's own words count, then a looked-up genre.
   const lookedUp = new Map((d.prepare('select slug, sub from artist_genres where sub is not null').all() as { slug: string, sub: string }[]).map(g => [g.slug, g.sub]))
   const genreVotes = new Map<string, string[]>()
   for (const b of built) if (b.placed.cat === 'konser' && b.placed.sub && b.artistKey) genreVotes.set(b.artistKey, [...(genreVotes.get(b.artistKey) ?? []), b.placed.sub])
   for (const b of built) {
     if (b.placed.cat !== 'konser' || b.placed.sub) continue
-    const known = (b.artistKey && mostCommon(genreVotes.get(b.artistKey) ?? [])) || b.artists.map(a => lookedUp.get(a)).find(Boolean)
+    const known = (b.artistKey && mostCommon(genreVotes.get(b.artistKey) ?? [])) || genreFromTitle(b.title) || b.artists.map(a => lookedUp.get(a) ?? KNOWN_GENRES.get(a)).find(Boolean)
     if (known) b.placed.sub = known
   }
 
@@ -388,6 +411,13 @@ export function build({ record = true } = {}) {
     districtVotes.set(b.venueSlug, votes)
   }
   const venueDistrict = new Map(venues.filter(v => v.city === 'İstanbul').map(v => [v.slug, mostCommon(districtVotes.get(v.slug) ?? []) ?? districtOf(...v.names)]))
+  // A hall whose sellers gave neither is in the district of its nearest neighbour, if that is a short walk away.
+  const placedHalls = venues.filter(v => v.lat != null && venueDistrict.get(v.slug))
+  for (const v of venues) {
+    if (v.city !== 'İstanbul' || v.lat == null || venueDistrict.get(v.slug)) continue
+    const near = placedHalls.map(p => ({ slug: p.slug, km: km(v.lat!, v.lon!, p.lat!, p.lon!) })).sort((x, y) => x.km - y.km)[0]
+    if (near && near.km <= 0.3) venueDistrict.set(v.slug, venueDistrict.get(near.slug)!)
+  }
 
   tx(() => {
     d.exec('delete from events; delete from events_fts; delete from artists; delete from event_artists; delete from venues; delete from terms; update listings set event_id = null, suspect = 0, session = null;')
@@ -423,8 +453,10 @@ export function build({ record = true } = {}) {
       const istanbul = city === 'İstanbul'
       const district = istanbul ? mostCommon(list.map(r => r.district).filter(Boolean)) ?? (b.venueSlug && venueDistrict.get(b.venueSlug)) ?? districtOf(...list.map(r => r.venue)) : null
       const hall = b.venueSlug ? venueBySlug.get(b.venueSlug) : undefined
-      const side = istanbul ? istanbulSide(geo?.lat ?? hall?.lat, geo?.lon ?? hall?.lon, district) : null
-      insert.run(b.id, b.title, cat, sub, city, side, venue, geo?.lat ?? null, geo?.lon ?? null, image,
+      // Sellers that send no coordinates get the hall's, known from the others.
+      const point = geo ?? hall
+      const side = istanbul ? istanbulSide(point?.lat, point?.lon, district) : null
+      insert.run(b.id, b.title, cat, sub, city, side, venue, point?.lat ?? null, point?.lon ?? null, image,
         starts[0]!, starts.at(-1)!, starts.length, priceMin, highs.length ? Math.max(...highs) : null,
         sellers, soldOut, seen, b.venueSlug, district,
         isOngoing(starts) ? 1 : 0, saving, described?.description ?? null, described?.source ?? null)

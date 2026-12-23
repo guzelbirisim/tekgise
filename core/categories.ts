@@ -81,8 +81,40 @@ const TITLE_RULES: [RegExp, Placed][] = [
   [/\b(sergi\w*|muze\w*)\b/, at('sergi')],
   [/\b(film gosterimi|film kulubu|sinema geceleri)\b/, at('film')],
   [/\bquiz night\b|\byilbasi (eglencesi|partisi|balosu)\b/, at('parti')],
-  [/\b(konferans\w*|seminer\w*)\b/, at('atolye', 'seminer')],
+  [/\b(konferans\w*|seminer\w*|speaking club|english speaking|sohbetleri|soylesi\w*)\b/, at('atolye', 'seminer')],
+  [/\bbisiklet (turu|kervani|kampi|treni)\b|\bgo kart\w*\b|\bpilates\b/, at('spor')],
+  [/\bboyama etkinligi\b/, at('atolye', 'atolye')],
+  [/\b(akvaryum|dolphinarium)\b/, at('cocuk', 'deneyim')],
+  [/\bfuari\b/, at('sergi')],
+  [/\b(gala yemegi|yilbasi yemegi|dinner dance|kiz kiza|yilbasi (etkinligi|gecesi|ozel gecesi))\b/, at('parti')],
 ]
+
+// Workshops and parties that sellers file under music.
+const WORKSHOP = /\b(atolye\w*|workshop|yas grubu)\b/
+const NIGHT_OUT = /\b(parti|partisi|party|karaoke|kiz kiza|girls night|new years? eve|happy new year|yilbasi (eglencesi|balosu|galasi|etkinligi|gecesi|programi|gazinosu))\b/
+
+/** A "concert" that its title says is something else. */
+export function notAConcert(title: string): Placed | null {
+  const f = fold(title)
+  if (WORKSHOP.test(f)) return at('atolye', 'atolye')
+  return NIGHT_OUT.test(f) && !/\bkonser/.test(f) ? at('parti') : null
+}
+
+// Music words that name a genre outright; the first match wins.
+const TITLE_GENRES: [RegExp, string][] = [
+  [/\barabesk\b/, 'arabesk'],
+  // Yeni Türkü is a band.
+  [/(?<!\byeni )\bturku\w*|\b(halk muzigi|turk muzigi|turk (sanat|halk|tasavvuf|klasik) muzigi|klasik turk muzigi|fasil|fasli|deyisler\w*|nefesler|sema mukabelesi|mevlevi|musikimizin|sira gecesi|zeybekler)\b/, 'thm'],
+  [/\b(metal|metalcore)\b/, 'metal'],
+  [/\b(caz|jazz|blues|miles davis)\b/, 'caz'],
+  [/\b(vivaldi|mozart|bach|chopin|liszt|haydn|barocco|barok|oda korosu|oda operasi|orchestre|senfonik|aryalar\w*|izdso|bbdso)\b/, 'klasik'],
+  [/\brock\b/, 'rock'],
+  [/\b(turkce pop|k pop|pop muzik)\b/, 'pop'],
+]
+export function genreFromTitle(title: string): string | null {
+  const f = fold(title)
+  return TITLE_GENRES.find(([re]) => re.test(f))?.[1] ?? null
+}
 
 /** Rule 4: words in the title. Used to add a sub-category, or to rescue something a seller filed under "other". */
 export function fromTitle(title: string): Placed | null {

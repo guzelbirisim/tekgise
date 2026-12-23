@@ -28,6 +28,9 @@ export function titleTokens(s: string): string[] {
   const squeezed = fold(s).replace(/ /g, '')
   return squeezed ? [squeezed] : []
 }
+/** Things sellers list that are not a show: season tickets, gift cards, car parks, their own tests. Matched on the folded title. */
+export const NOT_AN_EVENT = /\b(kombine\w*|sezon kart\w*|bipuan|hediye (ceki|kart\w*)|gift card|otopark\w*|yillik abonelik)\b|^test( etkinligi\b.*)?$/
+
 export const venueTokens = (s: string) => fold(s).split(' ').filter(t => t.length > 1 && !VENUE_FILLER.has(t))
 
 const ENTITIES: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ' }

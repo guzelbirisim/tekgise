@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fromSeller, fromTitle } from '../core/categories.ts'
+import { fromSeller, fromTitle, genreFromTitle, notAConcert } from '../core/categories.ts'
 import { isPushService } from '../core/push.ts'
 import { cityOf, cleanTitle, districtOf, editDistance, fold, istanbulSide, namedDistrict, plainText, tidy, titleTokens, venueTokens } from '../core/text.ts'
 
@@ -139,5 +139,20 @@ describe('character references', () => {
     expect(tidy('Sezen Aks&#x131; &#305;')).toBe('Sezen Aksı ı')
     expect(tidy('a &#99999999; b &#x110000; c')).toBe('a � b � c')
     expect(plainText('<p>Uzun bir açıklama metni &#99999999; burada</p>')).toBe('Uzun bir açıklama metni � burada')
+  })
+})
+
+describe('concerts', () => {
+  it('sends workshops and parties filed under music where they belong', () => {
+    expect(notAConcert('Heykel Atölyesi Yaş Grubu: 7-12')?.cat).toBe('atolye')
+    expect(notAConcert('Club Inferno Konya - New Year Party')?.cat).toBe('parti')
+    expect(notAConcert('Burhan Berken Yılbaşı Batman Özel Konseri')).toBeNull()
+    expect(notAConcert('Duman')).toBeNull()
+  })
+  it('reads a genre from the title only when it is named', () => {
+    expect(genreFromTitle('Ege Türküleri')).toBe('thm')
+    expect(genreFromTitle('Yeni Türkü Samsun Konseri')).toBeNull()
+    expect(genreFromTitle('Live Jazz Night')).toBe('caz')
+    expect(genreFromTitle('Duman')).toBeNull()
   })
 })

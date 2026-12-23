@@ -7,6 +7,7 @@ import { applyDetail, applyKeys, applyList, db, detailQueue, recordRun, rowsFor,
 import { lookUpGenres } from './genres.ts'
 import type { Listing } from './db.ts'
 import { notify } from './notify.ts'
+import { fold, NOT_AN_EVENT } from './text.ts'
 
 // TEKGISE_ONLY and TEKGISE_SKIP (comma-separated seller ids) limit a run.
 const ids = (v?: string) => (v ?? '').split(',').map(s => s.trim()).filter(Boolean)
@@ -33,7 +34,9 @@ const listedWithin = (source: string, hours: number) => !!db().prepare(`select 1
 export async function list(only?: string) {
   await Promise.all(CONNECTORS.filter(c => !only || c.source === only).map(async (c) => {
     try {
-      const { rows, keys, detailed } = await c.list()
+      const { rows: listed, keys, detailed } = await c.list()
+      // Never shown, and their pages only fail.
+      const rows = listed?.filter(r => !NOT_AN_EVENT.test(fold(r.title)))
       const count = rows ? new Set(rows.map(r => r.eventKey)).size : keys?.length ?? 0
       const shrank = shrankTooMuch(c.source, count)
       recordRun(c.source, 'list', count, count > 0 && !shrank, shrank ? 'Liste yarıdan fazla küçüldü; eski veriler korundu' : count ? undefined : 'Liste boş döndü')
