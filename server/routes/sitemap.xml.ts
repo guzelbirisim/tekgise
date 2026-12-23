@@ -2,6 +2,7 @@ import { sitemapPaths } from '../../core/query.ts'
 
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
+// Answers HEAD as well as GET: crawlers may ask whether it exists before reading it.
 export default defineEventHandler((event) => {
   const base = siteBase(event)
   setHeader(event, 'content-type', 'application/xml; charset=utf-8')
