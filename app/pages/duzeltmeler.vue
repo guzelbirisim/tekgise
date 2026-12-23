@@ -26,7 +26,7 @@ async function undo(body: { id?: number, key?: string }) {
 }
 
 const choices = CATEGORY_LIST.filter(c => c.id !== 'diger')
-useHead({ title: 'Düzeltmeler – tekgişe' })
+useSeo(() => ({ title: 'Düzeltmeler – tekgişe' }))
 </script>
 
 <template>

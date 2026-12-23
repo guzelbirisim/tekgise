@@ -51,3 +51,9 @@ All optional.
 ## License
 
 [MIT](LICENSE)
+
+## Deploying
+
+`scripts/deploy.sh` tests the current commit, pushes it, builds it on the server beside the live site and swaps it in. If the new version does not answer, it goes back by itself; `scripts/deploy.sh --rollback` does the same by hand. Tell it once where the server is: `git config tekgise.ssh "-J user@jump user@server"`.
+
+GitHub runs the tests and a build on every push (`.github/workflows/test.yml`) and looks at the live site every 15 minutes (`uptime.yml`).

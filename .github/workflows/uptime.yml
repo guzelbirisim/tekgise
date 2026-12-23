@@ -1,0 +1,19 @@
+# The view from outside: the server's own machine checks every two minutes and reports to Discord, but cannot report
+# its own failure. A failed run here is mailed by GitHub to whoever last changed the schedule below.
+# GitHub switches schedules off after 60 days without a commit, and mails a warning first.
+name: uptime
+on:
+  schedule: [{ cron: '7,22,37,52 * * * *' }]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          for i in 1 2 3; do
+            n=$(curl -fsS -m 25 -A tekgise-uptime https://tekgise.guzelbirisim.com/api/status | jq -r .totals.events) && [ "${n:-0}" -gt 0 ] && echo "up, $n events" && exit 0
+            sleep 40
+          done
+          echo "::error::tekgise.guzelbirisim.com did not answer three times in a row"; exit 1

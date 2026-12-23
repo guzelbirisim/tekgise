@@ -34,7 +34,7 @@ async function unlock() {
   catch (e: any) { problem.value = e?.data?.message ?? 'Anahtar kabul edilmedi.' }
 }
 
-useHead({ title: 'Cihazlar – tekgişe' })
+useSeo(() => ({ title: 'Cihazlar – tekgişe' }))
 </script>
 
 <template>

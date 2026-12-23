@@ -4,7 +4,9 @@ interface Change { kind: string, old: string, new: string, at: string }
 
 const route = useRoute()
 const favorites = useFavorites()
-const { data, error, status, refresh } = useLazyFetch<{ event: any, offers: Offer[], nearby: any[], artists: { slug: string, name: string }[], changes: Change[] }>(`/api/events/${route.params.id}`)
+const request = useLazyFetch<{ event: any, offers: Offer[], nearby: any[], artists: { slug: string, name: string }[], changes: Change[] }>(`/api/events/${route.params.id}`)
+const { data, error, status, refresh } = request
+useMissing(request)
 
 // Only read inside the part of the page that is shown once the data is there.
 const event = computed(() => data.value!.event)
@@ -52,7 +54,21 @@ const checked = computed(() => {
 const longText = ref(false)
 const calendarLink = (startsAt: string) => `/takvim/${event.value.id}.ics?t=${encodeURIComponent(startsAt)}`
 
-useHead({ title: () => (data.value ? `${data.value.event.title} – tekgişe` : 'tekgişe') })
+const site = useRuntimeConfig().public.siteUrl
+const sellerName = (s: string) => SELLER_NAMES[s] ?? s
+useSeo(() => {
+  if (!data.value) return { title: 'tekgişe' }
+  const e = event.value, first = sessions.value[0], path = `/e/${e.id}`
+  const sellers = [...new Set(data.value.offers.map(o => sellerName(o.source)))]
+  const where = [e.venue, e.city].filter(Boolean).join(', ')
+  const when = first ? `${dayShort(first.startsAt)} ${timeOf(first.startsAt)}${sessions.value.length > 1 ? ` ve ${sessions.value.length - 1} tarih daha` : ''}` : ''
+  return {
+    title: `${e.title}${e.city ? ` ${e.city}` : ''} biletleri – tekgişe`,
+    description: `${[e.title, where, when].filter(Boolean).join(' · ')}. ${sellers.length > 1 ? `${joinNames(sellers)} fiyatlarını karşılaştır` : `Bilet: ${sellers[0] ?? 'satıcıda'}`}${e.priceMin ? `, ${lira(e.priceMin)}'den başlayan fiyatlar` : ''}.`,
+    path, image: e.image, index: sessions.value.length > 0,
+    schema: eventSchema(e, sessions.value.slice(0, 10), site + path, sellerName),
+  }
+})
 </script>
 
 <template>

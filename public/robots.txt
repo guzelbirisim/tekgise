@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /takvim/
+
+Sitemap: https://tekgise.guzelbirisim.com/sitemap.xml

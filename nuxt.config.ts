@@ -4,6 +4,7 @@ export default defineNuxtConfig({
   css: ['~/assets/main.css'],
   devtools: { enabled: false },
   icon: { serverBundle: 'local', clientBundle: { scan: true } },
+  runtimeConfig: { public: { siteUrl: 'https://tekgise.guzelbirisim.com' } },
   app: {
     head: {
       htmlAttrs: { lang: 'tr' },
@@ -18,7 +19,6 @@ export default defineNuxtConfig({
         { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' },
         { name: 'format-detection', content: 'telephone=no' },
         { name: 'referrer', content: 'no-referrer' },
-        { name: 'robots', content: 'noindex' },
       ],
       link: [
         { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },

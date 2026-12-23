@@ -4,7 +4,7 @@ onMounted(() => alerts.refresh())
 
 const since = (iso: string) => new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' }).format(new Date(iso))
 
-useHead({ title: 'Alarmlar – tekgişe' })
+useSeo(() => ({ title: 'Alarmlar – tekgişe' }))
 </script>
 
 <template>

@@ -25,7 +25,7 @@ async function copyFeed() {
   setTimeout(() => { copied.value = false }, 2000)
 }
 
-useHead({ title: 'Kaydedilenler – tekgişe' })
+useSeo(() => ({ title: 'Kaydedilenler – tekgişe' }))
 </script>
 
 <template>

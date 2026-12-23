@@ -122,7 +122,13 @@ watch(() => data.value?.items, async () => {
   if (cards.length) gsap.fromTo(cards, { y: 22, opacity: 0, rotate: -1.2 }, { y: 0, opacity: 1, rotate: 0, duration: 0.5, ease: 'power3.out', stagger: 0.028, clearProps: 'all' })
 })
 
-useHead({ title: computed(() => (f.state.value.q ? `${f.state.value.q} – tekgişe` : 'tekgişe – tüm biletler tek gişede')) })
+// The front page and each city's are for search engines; searches and filter combinations are not.
+useSeo(() => {
+  const keys = Object.keys(route.query), city = f.state.value.cities.length === 1 ? f.state.value.cities[0]! : null
+  if (f.state.value.q) return { title: `${f.state.value.q} – tekgişe` }
+  if (city && keys.length === 1) return { title: `${city} etkinlikleri ve biletleri – tekgişe`, description: `${city} konser, tiyatro, stand-up ve festival takvimi. Biletix, Bubilet, Passo, Biletinial ve diğer satıcıların fiyatları tek yerde.`, path: `/?sehir=${encodeURIComponent(city)}` }
+  return { title: 'tekgişe – tüm biletler tek gişede', description: "Türkiye'deki konser, tiyatro, stand-up, spor ve festival biletleri tek yerde. Biletix, Bubilet, Passo, Biletinial ve diğer satıcıların fiyatlarını karşılaştır.", path: '/', index: !keys.length }
+})
 </script>
 
 <template>

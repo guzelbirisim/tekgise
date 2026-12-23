@@ -217,6 +217,18 @@ export function getEvent(id: string) {
   return { event, offers, nearby, artists, changes }
 }
 
+/** Every page worth finding from a search engine; a sitemap may hold 50,000. */
+export function sitemapPaths(): string[] {
+  const d = db()
+  const all = (sql: string) => (d.prepare(sql).all() as { v: string }[]).map(r => r.v)
+  return ['/',
+    ...all('select city as v from events where city is not null group by city having count(*) >= 10 order by count(*) desc').map(c => `/?sehir=${encodeURIComponent(c)}`),
+    ...all('select id as v from events order by first_start').map(id => `/e/${id}`),
+    ...all('select slug as v from venues order by events desc').map(s => `/mekan/${s}`),
+    ...all('select slug as v from artists order by events desc').map(s => `/sanatci/${s}`),
+  ].slice(0, 50_000)
+}
+
 export function suggest(q: string) {
   const d = db()
   const words = fold(q).split(' ').filter(Boolean)

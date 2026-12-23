@@ -12,7 +12,7 @@ const state = (s: Source) => {
   if (s.detail && !s.detail.ok) return { text: `Detaylarda sorun: ${s.detail.note}`, bad: true }
   return { text: 'Çalışıyor', bad: false }
 }
-useHead({ title: 'Durum – tekgişe' })
+useSeo(() => ({ title: 'Durum – tekgişe' }))
 </script>
 
 <template>

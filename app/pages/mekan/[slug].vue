@@ -1,10 +1,14 @@
 <script setup lang="ts">
 const route = useRoute()
 const slug = String(route.params.slug)
-const { data, error, status, refresh } = useLazyFetch<{ venue: { slug: string, name: string, city: string | null, lat: number | null, lon: number | null, events: number } }>(`/api/venues/${slug}`)
+const request = useLazyFetch<{ venue: { slug: string, name: string, city: string | null, lat: number | null, lon: number | null, events: number } }>(`/api/venues/${slug}`)
+const { data, error, status, refresh } = request
+useMissing(request)
 
 const venue = computed(() => data.value?.venue)
-useHead({ title: () => (venue.value ? `${venue.value.name} – tekgişe` : 'tekgişe') })
+useSeo(() => (venue.value
+  ? { title: `${venue.value.name} etkinlikleri ve biletleri – tekgişe`, description: `${venue.value.name}${venue.value.city ? `, ${venue.value.city}` : ''}: yaklaşan ${venue.value.events} etkinlik, tarihleri ve tüm satıcılardaki bilet fiyatları.`, path: `/mekan/${venue.value.slug}` }
+  : { title: 'tekgişe' }))
 </script>
 
 <template>
