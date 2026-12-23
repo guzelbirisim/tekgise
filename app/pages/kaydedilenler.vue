@@ -43,6 +43,8 @@ useSeo(() => ({ title: 'Kaydedilenler – tekgişe' }))
       </ul>
     </section>
 
+    <PushToggle v-if="events.length" />
+
     <SkeletonGrid v-if="!ready" :count="5" />
     <div v-if="events.length" class="grid"><EventCard v-for="e in events" :key="e.id" :event="e" show-day /></div>
     <div v-else-if="ready" class="nothing">

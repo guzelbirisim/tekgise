@@ -4,7 +4,7 @@ interface Change { kind: string, old: string, new: string, at: string }
 
 const route = useRoute()
 const favorites = useFavorites()
-const request = useLazyFetch<{ event: any, offers: Offer[], nearby: any[], artists: { slug: string, name: string }[], changes: Change[] }>(`/api/events/${route.params.id}`)
+const request = useLazyFetch<{ event: any, offers: Offer[], nearby: any[], similar: any[], artists: { slug: string, name: string }[], changes: Change[] }>(`/api/events/${route.params.id}`)
 const { data, error, status, refresh } = request
 useMissing(request)
 
@@ -50,6 +50,11 @@ const me = useMe()
 const checked = computed(() => {
   const times = data.value!.offers.map(o => o.checkedAt).filter(Boolean).sort()
   return times.length ? ago(times[0]) : ''
+})
+// What a friend needs to know at a glance; the link's own preview adds the poster and the price.
+const shareText = computed(() => {
+  const first = sessions.value[0]
+  return [event.value.title, first && `${dayShort(first.startsAt)} ${timeOf(first.startsAt)}`, [event.value.venue, event.value.venue?.includes(event.value.city) ? null : event.value.city].filter(Boolean).join(', ')].filter(Boolean).join(' · ')
 })
 const longText = ref(false)
 const calendarLink = (startsAt: string) => `/takvim/${event.value.id}.ics?t=${encodeURIComponent(startsAt)}`
@@ -170,13 +175,22 @@ useSeo(() => {
           <p class="fine">Metin {{ SELLER_NAMES[event.descriptionSource] ?? 'satıcı' }} sayfasından.</p>
         </section>
 
-        <button class="chip save" :aria-pressed="saved" @click="favorites.toggle(event.id)">
-          <Icon :name="saved ? 'ph:heart-fill' : 'ph:heart'" />{{ saved ? 'Kaydedildi' : 'Kaydet' }}
-        </button>
+        <div class="actions">
+          <button class="chip save" :aria-pressed="saved" @click="favorites.toggle(event.id)">
+            <Icon :name="saved ? 'ph:heart-fill' : 'ph:heart'" />{{ saved ? 'Kaydedildi' : 'Kaydet' }}
+          </button>
+          <ShareButton :title="event.title" :text="shareText" :path="`/e/${event.id}`" />
+        </div>
 
         <EventFix v-if="me.admin.value" :id="event.id" :cat="event.cat" :sub="event.sub" :sellers="event.sellers" />
       </div>
     </div>
+
+    <section v-if="data.similar.length" class="wrap nearby">
+      <h2>Benzer etkinlikler</h2>
+      <div class="grid"><EventCard v-for="e in data.similar" :key="e.id" :event="e" show-day /></div>
+      <p class="every"><NuxtLink :to="landingPath(event.city, event.cat)">Tüm {{ landingName(event.city, event.cat) }}</NuxtLink></p>
+    </section>
 
     <section v-if="data.nearby.length" class="wrap nearby">
       <h2><NuxtLink :to="`/mekan/${event.venueSlug}`">{{ event.venue }}</NuxtLink> sahnesinde sırada</h2>
@@ -254,10 +268,12 @@ h1 { font-family: var(--display); font-stretch: 78%; font-weight: 800; font-size
 .offer.sold .buy { background: none; border: 1px solid rgb(27 22 51 / 0.35); color: var(--murekkep); }
 
 .all { margin-top: 4px; }
-.save { margin-top: 22px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
 .save[aria-pressed='true'] :deep(svg) { color: #c8402f; }
 
 .nearby { padding-top: clamp(48px, 8vw, 96px); }
+.every { margin-top: 18px; }
+.every a { color: var(--isik); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 860px) {
   .layout { grid-template-columns: minmax(0, 1fr); }

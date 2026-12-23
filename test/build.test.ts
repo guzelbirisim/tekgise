@@ -225,6 +225,16 @@ describe('search', () => {
     expect(seller.list).toMatchObject({ ok: 0, note: '404' })
   })
 
+  it('suggests other events of the same kind in the same city, the same show first', () => {
+    const { event, similar } = getEvent(eventOf('biletix', 'bx4'))! as { event: any, similar: any[] }
+    expect(similar[0].id).toBe(eventOf('bubilet', '/istanbul/etkinlik/kocamin-karisi'))
+    expect(similar.every(e => e.cat === event.cat && e.city === event.city && e.id !== event.id && !e.soldOut)).toBe(true)
+    const duman = getEvent(eventOf('biletix', 'bx1'))! as { event: any, similar: any[] }
+    // Same stage: already listed under "next on this stage".
+    expect(duman.similar.map(e => e.id)).not.toContain(eventOf('biletix', 'bx2'))
+    expect(duman.nearby.map((e: any) => e.id)).toContain(eventOf('biletix', 'bx2'))
+  })
+
   it('names each hall by its own name, and shares what is known about a hall between sellers', () => {
     const ev = (source: string, key: string) => db().prepare('select venue, venue_slug, city, lat from events where id = ?').get(eventOf(source, key)) as any
     expect(ev('biletix', 'v1').venue).toBe('Dorock XL Kadıköy')

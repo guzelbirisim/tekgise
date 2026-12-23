@@ -39,6 +39,7 @@ const monthTitle = (ym: string) => new Intl.DateTimeFormat('tr-TR', { month: 'lo
         <div class="row">
           <slot name="facts" />
           <FollowButton :label="name" :query="filter" :link="link" />
+          <ShareButton :title="`${name} etkinlikleri`" :path="link" />
         </div>
       </header>
 

@@ -4,6 +4,7 @@ const OLD_KEY = 'tekgise:favoriler'
 export function useFavorites() {
   const ids = useState<string[]>('favorites', () => [])
   const loaded = useState('favorites-loaded', () => false)
+  const { offer } = usePushOffer()
 
   onMounted(async () => {
     if (loaded.value) return
@@ -20,6 +21,7 @@ export function useFavorites() {
     const on = !ids.value.includes(id)
     ids.value = on ? [id, ...ids.value] : ids.value.filter(x => x !== id)
     ids.value = await $fetch<string[]>('/api/favorites', { method: 'POST', body: { id, on } })
+    if (on) offer()
   }
 
   return { ids, loaded, toggle, has: (id: string) => ids.value.includes(id) }

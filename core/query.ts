@@ -214,7 +214,19 @@ export function getEvent(id: string) {
     ? d.prepare(`select id, title, cat, image, first_start as nextStart, price_min as priceMin, sellers, venue, city, sessions, sold_out as soldOut, saving from events
         where venue_slug = ? and id != ? and ongoing = 0 order by first_start limit 8`).all(event.venueSlug, id)
     : []
-  return { event, offers, nearby, artists, changes }
+  return { event, offers, nearby, similar: similarTo(event), artists, changes }
+}
+
+/** Other events of the same kind in the same city that still have tickets: the same show elsewhere first, then the same genre, then the closest date. */
+function similarTo(event: { id: string, title: string, cat: string, sub: string | null, city: string | null, venueSlug: string | null, firstStart: string }) {
+  if (!event.city || event.cat === 'diger') return []
+  const rows = db().prepare(`select id, title, cat, image, first_start as nextStart, price_min as priceMin, sellers, venue, city, sessions, sold_out as soldOut, saving from events
+    where city = ? and cat = ? and id != ? and ongoing = 0 and sold_out = 0 and first_start >= ? and (venue_slug is null or venue_slug is not ?)
+    order by title = ? desc, sub is ? desc, abs(julianday(first_start) - julianday(?)), id limit 60`)
+    .all(event.city, event.cat, event.id, nowLocal(), event.venueSlug, event.title, event.sub, event.firstStart) as { title: string }[]
+  // A play on five stages would otherwise fill the row by itself.
+  const seen = new Set<string>()
+  return rows.filter(r => { const t = fold(r.title); return !seen.has(t) && seen.add(t) }).slice(0, 8)
 }
 
 /** Every page worth finding from a search engine; a sitemap may hold 50,000. */

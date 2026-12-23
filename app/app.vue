@@ -32,6 +32,7 @@ onMounted(() => {
     </p>
     <p v-if="install.ios.value && !install.standalone.value" class="line">iPhone'da Paylaş menüsünden "Ana Ekrana Ekle" ile tekgişe'yi uygulama olarak kullanabilirsin.</p>
   </footer>
+  <PushOffer />
   <Transition name="offline">
     <p v-if="offline" class="offline" role="status"><Icon name="ph:wifi-slash-bold" /> Çevrimdışısın. Son görülen hali gösteriliyor; fiyatlar güncel olmayabilir.</p>
   </Transition>
