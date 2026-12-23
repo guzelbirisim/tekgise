@@ -54,6 +54,17 @@ All optional.
 
 ## Deploying
 
-`scripts/deploy.sh` tests the current commit, pushes it, builds it on the server beside the live site and swaps it in. If the new version does not answer, it goes back by itself; `scripts/deploy.sh --rollback` does the same by hand. Tell it once where the server is: `git config tekgise.ssh "-J user@jump user@server"`.
+Push to `main`. The server looks at this repository every minute; once GitHub's tests pass for the newest commit, it builds it beside the live site and swaps it in. If the new version does not answer, it goes back by itself and does not try that commit again. It needs no key, and nothing outside can reach in to start it. It waits while the morning refresh runs.
+
+`scripts/deploy.sh` does the same at once, testing on your computer instead; `scripts/deploy.sh --rollback` goes back one version, and the server stays there until the next push. Both need to know where the server is: `git config tekgise.ssh "-J user@jump user@server"`.
+
+The server's side is in `scripts/server`. A push does not update it, because it runs as root. By hand, on the server:
+
+```
+useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin tekgise-build
+install -m 755 tekgise-deploy /usr/local/sbin/
+install -m 644 tekgise-deploy.service tekgise-deploy.timer /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now tekgise-deploy.timer
+```
 
 GitHub runs the tests and a build on every push (`.github/workflows/test.yml`) and looks at the live site every 15 minutes (`uptime.yml`).

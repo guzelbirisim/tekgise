@@ -1,0 +1,8 @@
+[Unit]
+Description=Put the newest tested commit of Tekgise live
+After=network-online.target tekgise.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tekgise-deploy auto
+TimeoutStartSec=15min

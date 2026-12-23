@@ -1,4 +1,5 @@
 // Read-side extras: the home shelves, map points, calendar files, change history and the seller status report.
+import { readFileSync } from 'node:fs'
 import { db } from './db.ts'
 import { matchingEventIds, paramsFromQuery, searchEvents, SELLER_LABELS } from './query.ts'
 import type { SearchParams } from './query.ts'
@@ -98,6 +99,12 @@ export function changesFor(ids: string[]) {
     where c.event_id in (select value from json_each(?)) and c.at > ? and c.kind != 'price_rise' order by c.at desc limit 40`).all(JSON.stringify(ids), since)
 }
 
+// Written by scripts/server/tekgise-deploy; absent everywhere but on the server.
+function failedDeploy(): { version: string, reason: string, at: string } | null {
+  try { return JSON.parse(readFileSync('/var/lib/tekgise-deploy/state.json', 'utf8')).failed ?? null }
+  catch { return null }
+}
+
 // --- Status ----------------------------------------------------------------------------------------
 
 export function getStatus() {
@@ -116,5 +123,5 @@ export function getStatus() {
   })
   const totals = d.prepare(`select count(*) as events, sum(instr(sellers, ',') > 0) as multiSeller, sum(price_min is null) as unpriced, sum(cat = 'diger') as uncategorised, sum(ongoing) as ongoing from events`).get()
   const corrections = (d.prepare('select count(*) as n from overrides').get() as any).n + (d.prepare('select count(*) as n from cat_overrides').get() as any).n
-  return { sources, totals, corrections, builtAt: meta('built_at'), refreshedAt: meta('refreshed_at') }
+  return { sources, totals, corrections, builtAt: meta('built_at'), refreshedAt: meta('refreshed_at'), failedDeploy: failedDeploy() }
 }

@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# Runs on the server as root; installed by hand (see README), so a push cannot change what runs as root.
+#   tekgise-deploy auto        every minute: put the newest commit of main live once GitHub's tests passed
+#   tekgise-deploy now SHA     put this pushed commit live without waiting for GitHub's tests
+#   tekgise-deploy rollback    go back to the version before; auto leaves it there until the next push
+#
+# Needs no key: the repository is public. The build runs as its own user, which cannot see the site's data or the
+# private network. The site's data (/opt/tekgise/data) is never touched.
+set -euo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+umask 022
+repo=guzelbirisim/tekgise
+live=/opt/tekgise next=/opt/tekgise-next
+state=/var/lib/tekgise-deploy
+parts=".output app core public scripts server test nuxt.config.ts package.json pnpm-lock.yaml pnpm-workspace.yaml node_modules .version"
+mkdir -p "$state"
+
+handled() { echo "$1" > "$state/handled"; rm -f "$state/waiting"; }
+# The site shows this in /api/status, where the alert script on another machine reads it.
+failed() { jq -n --arg version "$1" --arg reason "$2" '{failed: {version: $version, reason: $reason, at: (now | todate)}}' > "$state/state.new"; mv "$state/state.new" "$state/state.json"; }
+succeeded() { echo '{"failed":null}' > "$state/state.new"; mv "$state/state.new" "$state/state.json"; }
+
+answers() {
+  for _ in $(seq 20); do
+    sleep 1
+    curl -fs -m 5 -o /dev/null http://127.0.0.1:3000/ && curl -fs -m 5 http://127.0.0.1:3000/api/status | grep -q '"events":[1-9]' && return
+  done
+  return 1
+}
+
+# put FROM: make the parts in FROM the live ones and restart. Copied first, then swapped, so the swap is quick.
+put() {
+  rm -rf /opt/tekgise/.incoming /opt/tekgise/.outgoing
+  mkdir "$live/.incoming" "$live/.outgoing"
+  for p in $parts; do [ ! -e "$1/$p" ] || cp -a "$1/$p" "$live/.incoming/"; done
+  for p in $parts; do
+    [ -e "$live/.incoming/$p" ] || continue
+    [ ! -e "$live/$p" ] || mv "$live/$p" "$live/.outgoing/"
+    mv "$live/.incoming/$p" "$live/$p"
+  done
+  systemctl restart tekgise
+  rm -rf /opt/tekgise/.incoming /opt/tekgise/.outgoing
+}
+
+build() {
+  rm -rf /opt/tekgise-next
+  install -d -o tekgise-build -g tekgise-build "$next"
+  systemd-run --quiet --wait --pipe --collect --unit=tekgise-build \
+    -p User=tekgise-build -p Group=tekgise-build -p WorkingDirectory="$next" -p CacheDirectory=tekgise-build \
+    -p ProtectSystem=strict -p ReadWritePaths="$next" -p InaccessiblePaths="$live/data -/opt/warp-proxy -/etc/cloudflared" \
+    -p ProtectHome=yes -p PrivateTmp=yes -p PrivateDevices=yes -p NoNewPrivileges=yes -p CapabilityBoundingSet= \
+    -p ProtectKernelTunables=yes -p ProtectKernelModules=yes -p ProtectControlGroups=yes -p ProtectProc=invisible \
+    -p 'IPAddressDeny=10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 fc00::/7 fe80::/10' \
+    -p Nice=10 -p MemoryMax=2200M -p RuntimeMaxSec=600 \
+    -E HOME=/var/cache/tekgise-build -E CI=1 -E NUXT_TELEMETRY_DISABLED=1 -E PATH=/usr/local/bin:/usr/bin:/bin \
+    /bin/bash -c 'set -euo pipefail
+      curl -fsSL --retry 3 -m 60 "https://codeload.github.com/$1/tar.gz/$2" | tar xz --strip-components=1 --no-same-owner
+      # Copies, not links: a later build must not be able to change files the live site uses.
+      pnpm install --frozen-lockfile --package-import-method=copy --store-dir /var/cache/tekgise-build/store
+      pnpm build' build "$repo" "$1" < /dev/null > "$state/build.log" 2>&1
+}
+
+deploy() {
+  local sha=$1 version=${1:0:7} old back
+  old=$(cat "$live/.version")
+  if [ "$old" = "$version" ]; then handled "$sha"; succeeded; echo "$version is already live"; return; fi
+  handled "$sha"  # one try per commit, also when it fails: a broken one must not be built every minute
+  if ! build "$sha"; then
+    tail -30 "$state/build.log"
+    failed "$version" 'the build failed'
+    echo "BUILD FAILED; the site still runs $old"; return 1
+  fi
+  chown -hR root:root "$next"
+  rm -rf /opt/tekgise-next/.version; echo "$version" > "$next/.version"
+
+  back=/opt/tekgise-rollback-${old:?}
+  rm -rf "/opt/tekgise-rollback-${old:?}"; mkdir "$back"
+  for p in $parts; do [ ! -e "$live/$p" ] || cp -a "$live/$p" "$back/"; done
+  put "$next"
+  if ! answers; then
+    journalctl -u tekgise -n 20 --no-pager -o cat
+    put "$back"
+    failed "$version" 'it did not answer'
+    if answers; then echo "$version DOES NOT ANSWER; back on $old"; else echo "$version DOES NOT ANSWER, and neither does $old"; fi
+    return 1
+  fi
+  succeeded
+  rm -rf /opt/tekgise-next
+  # Two versions to go back to are enough.
+  ls -t /opt | grep '^tekgise-rollback-' | tail -n +3 | while read -r name; do rm -rf "/opt/tekgise-rollback-${name#tekgise-rollback-}"; done
+  echo "$old -> $version is live"
+}
+
+rollback() {
+  local from= d
+  # A failed deploy or an earlier rollback leaves a copy of the version that is live now: skip it.
+  for d in $(ls -dt /opt/tekgise-rollback-* 2>/dev/null); do
+    [ "$(cat "$d/.version")" = "$(cat "$live/.version")" ] || { from=$d; break; }
+  done
+  [ -n "$from" ] || { echo 'nothing to go back to'; return 1; }
+  echo "$(cat "$live/.version") -> $(cat "$from/.version")"
+  put "$from"
+  answers || { echo 'it does not answer: journalctl -u tekgise'; return 1; }
+  succeeded
+  echo "back on $(cat "$live/.version")"
+}
+
+# The morning refresh starts at 02:00 UTC and a restart would cut it off. Wait for it, but not past 04:00.
+refreshing() {
+  local time last
+  time=$(date -u +%H%M)
+  [[ ! $time < 0155 && $time < 0400 ]] || return 1
+  last=$(curl -fs -m 10 http://127.0.0.1:3000/api/status | jq -r '.refreshedAt // ""') || last=
+  [[ $last < $(date -u +%Y-%m-%dT02:00) ]]
+}
+
+auto() {
+  local sha since age result
+  sha=$(timeout 20 git ls-remote "https://github.com/$repo.git" refs/heads/main | cut -f1) || { echo 'GitHub does not answer; trying again in a minute'; return 0; }
+  [[ $sha =~ ^[0-9a-f]{40}$ ]] || return 0
+  [ "$sha" != "$(cat "$state/handled" 2>/dev/null)" ] || return 0
+  ! refreshing || return 0
+  # GitHub allows 60 questions an hour: every minute at first, every ten once the tests are clearly late or failed.
+  [ "$(cut -d' ' -f1 "$state/waiting" 2>/dev/null)" = "$sha" ] || echo "$sha $(date +%s)" > "$state/waiting"
+  since=$(cut -d' ' -f2 "$state/waiting"); age=$(( ($(date +%s) - since) / 60 ))
+  [ "$age" -lt 15 ] || [ $((age % 10)) = 0 ] || return 0
+  # Only runs for a push to main count. A pull request from a stranger can carry the same commit, but not this event.
+  result=$(curl -fs -m 20 "https://api.github.com/repos/$repo/actions/workflows/test.yml/runs?branch=main&event=push&head_sha=$sha" \
+    | jq -r --arg sha "$sha" '[.workflow_runs[] | select(.head_sha == $sha and .event == "push" and .head_branch == "main")][0] | .conclusion // .status // "none"') || result=unknown
+  [ "$result" = success ] || { echo "${sha:0:7}: tests $result"; return 0; }
+  deploy "$sha"
+}
+
+exec 9> /run/tekgise-deploy.lock
+case "${1:-}" in
+  auto) flock -n 9 || exit 0; auto ;;
+  now) [[ ${2:-} =~ ^[0-9a-f]{40}$ ]] || { echo 'give the full commit id'; exit 2; }; flock -w 300 9; deploy "$2" ;;
+  rollback) flock -w 300 9; rollback ;;
+  *) sed -n '2,6p' "$0"; exit 2 ;;
+esac
