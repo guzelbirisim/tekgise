@@ -44,10 +44,15 @@ function acronymsOf(venue: string): string[] {
   return initials.length > 3 && !initials.endsWith('km') ? [...starts, initials.slice(-3)] : starts
 }
 
+/** The words of a hall's name that are more than a place name. */
+export const ownTokens = (venue: string) => venueTokens(venue).filter(t => !cityOf(t) && !districtOf(t))
+
+/** What a looked-up location is stored under. */
+export const hallKey = (city: string | null, name: string) => `${city ?? ''}|${fold(name)}`
+
 /** Two spellings of one hall share a word that is more than a place name, or one is the other's initials. */
 function relatedNames(a: string, b: string): boolean {
-  const own = (v: string) => venueTokens(v).filter(t => !cityOf(t) && !districtOf(t))
-  const x = own(a), y = own(b)
+  const x = ownTokens(a), y = ownTokens(b)
   return x.some(t => y.includes(t)) || x.some(t => acronymsOf(b).includes(t)) || y.some(t => acronymsOf(a).includes(t))
 }
 
@@ -382,6 +387,13 @@ export function build({ record = true } = {}) {
     venue.names.push(name)
     venue.events++
     b.venueSlug = venue.slug
+  }
+
+  // Halls no seller located, as looked up in OpenStreetMap.
+  const looked = new Map((d.prepare('select key, lat, lon from geocodes where lat is not null').all() as { key: string, lat: number, lon: number }[]).map(g => [g.key, g]))
+  for (const v of venues) {
+    const spot = v.lat == null && v.names.map(n => looked.get(hallKey(v.city, n))).find(Boolean)
+    if (spot) { v.lat = spot.lat; v.lon = spot.lon }
   }
 
   // An artist that some seller filed under a genre keeps that genre everywhere; then the title's own words count, then a looked-up genre.

@@ -29,6 +29,7 @@ All optional.
 | `TEKGISE_URL` | Public URL of the site, used in links and notifications |
 | `TEKGISE_DB` | Database path (default `data/tekgise.db`) |
 | `TEKGISE_RELAY`, `TEKGISE_RELAY_HOSTS` | HTTP proxy, and the seller hosts that should use it |
+| `TEKGISE_GEOCODER` | Nominatim address for finding halls no seller located, e.g. `https://nominatim.openstreetmap.org`; unset means off. Read its [usage policy](https://operations.osmfoundation.org/policies/nominatim/) first |
 | `TEKGISE_ONLY`, `TEKGISE_SKIP` | Comma-separated sellers to include or leave out |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Also send alerts to Telegram (untested) |
 

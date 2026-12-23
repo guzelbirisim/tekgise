@@ -31,6 +31,8 @@ export interface Listing {
   image?: string | null
   /** İstanbul district, when the seller's address names one. */
   district?: string | null
+  /** Street address, kept only for sellers that send no coordinates. */
+  address?: string | null
   /** The seller's own description, as plain text. */
   description?: string | null
 }
@@ -131,6 +133,9 @@ create table if not exists favorites (profile text, gkey text, event_id text, ti
 create table if not exists push_subs (endpoint text primary key, profile text not null, p256dh text not null, auth text not null, created_at text not null);
 create index if not exists push_subs_profile on push_subs (profile);
 
+-- Halls looked up in OpenStreetMap (geocode.ts). lat null: asked and not found.
+create table if not exists geocodes (key text primary key, lat real, lon real, found text, at text not null);
+
 create table if not exists artist_genres (slug text primary key, sub text, source text not null, at text not null);
 `
 
@@ -147,7 +152,7 @@ export function db(): DatabaseSync {
   if (columns.length && !columns.some(c => c.name === 'ongoing')) handle.exec('drop table events')
   handle.exec(SCHEMA)
   const listingColumns = (handle.prepare(`select name from pragma_table_info('listings')`).all() as { name: string }[]).map(c => c.name)
-  for (const [name, type] of [['district', 'text'], ['description', 'text'], ['suspect', 'integer not null default 0'], ['series_price', 'integer not null default 0'], ['session', 'text']] as const)
+  for (const [name, type] of [['district', 'text'], ['description', 'text'], ['suspect', 'integer not null default 0'], ['series_price', 'integer not null default 0'], ['session', 'text'], ['address', 'text']] as const)
     if (!listingColumns.includes(name)) handle.exec(`alter table listings add column ${name} ${type}`)
   // Rows stored before the flag existed: Biletinial's catalogue price and Mobilet's price list cover every date.
   if (!listingColumns.includes('series_price')) {
@@ -180,11 +185,11 @@ function insert(l: Listing, detailed: boolean) {
   // A price under ₺5 is a placeholder (Mobilet lists some matches at ₺1), not a ticket.
   const price = (p: number | null | undefined) => (p != null && p >= 5 ? p : null)
   l = { ...l, title: tidy(l.title) || l.title, venue: tidy(l.venue), lat: where.lat, lon: where.lon, priceMin: price(l.priceMin), priceMax: price(l.priceMax) }
-  db().prepare(`insert or replace into listings (source, source_id, event_key, url, title, starts_at, venue, city, lat, lon, price_min, price_max, sold_out, src_cat, performers, image, detailed, last_seen, district, description, series_price)
-    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+  db().prepare(`insert or replace into listings (source, source_id, event_key, url, title, starts_at, venue, city, lat, lon, price_min, price_max, sold_out, src_cat, performers, image, detailed, last_seen, district, description, series_price, address)
+    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
     l.source, l.sourceId, l.eventKey, l.url, l.title, l.startsAt, l.venue ?? '', l.city ?? null, l.lat ?? null, l.lon ?? null,
     l.priceMin ?? null, l.priceMax ?? null, l.soldOut ? 1 : 0, l.srcCat ?? null, JSON.stringify(l.performers ?? []), l.image ?? null, detailed ? 1 : 0, now(),
-    l.district ?? null, l.description ? l.description.slice(0, 2400) : null, l.seriesPrice && l.priceMin != null ? 1 : 0,
+    l.district ?? null, l.description ? l.description.slice(0, 2400) : null, l.seriesPrice && l.priceMin != null ? 1 : 0, l.address || null,
   )
 }
 
@@ -207,7 +212,7 @@ export function applyList(source: string, rows: Listing[], opts: { complete: boo
       const sortAt = list.map(l => l.startsAt).sort()[0]!
       remember(source, key, sortAt)
       if (hasDetail.get(source, key)) {
-        d.prepare('update listings set last_seen = ? where source = ? and event_key = ?').run(now(), source, key)
+        d.prepare('update listings set last_seen = ?, address = coalesce(?, address) where source = ? and event_key = ?').run(now(), list[0]!.address || null, source, key)
         if (opts.complete && list.every(l => l.soldOut)) d.prepare('update listings set sold_out = 1 where source = ? and event_key = ?').run(source, key)
         continue
       }

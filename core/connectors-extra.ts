@@ -157,7 +157,7 @@ const biletimgo: Connector = {
             source: 'biletimgo', sourceId: e.tarih_id ? `${id}:${e.tarih_id}` : id, eventKey: id,
             url: `${BILETIMGO}/${e.tip === 'takvimli' ? 'takvimli-etkinlik' : 'etkinlik'}/${slug}-${id}`,
             title, startsAt: localIso(Number(e.baslangic_stamp) * 1000), venue, city: cityOf(address) ?? cityOf(venue),
-            srcCat: plain(e.kategori_adi) || null, district: districtOf(address.split(' - ').at(-1)),
+            srcCat: plain(e.kategori_adi) || null, district: districtOf(address.split(' - ').at(-1)), address,
             image: e.resim ? new URL(String(e.resim), `${BILETIMGO}/`).href : null,
           })
         }
@@ -195,7 +195,7 @@ const biletimgo: Connector = {
       // Sold out only when ticket types are shown and none of them can be bought.
       soldOut: boxes.length > 0 && boxes.find('a.satinalbuton').length === 0,
       srcCat: field('Kategori') || stub?.srcCat || null,
-      district: districtOf(address) ?? stub?.district ?? null,
+      district: districtOf(address) ?? stub?.district ?? null, address,
       image: [ev?.image].flat()[0] ?? $('meta[property="og:image"]').attr('content') ?? stub?.image ?? null,
     }])
   },
