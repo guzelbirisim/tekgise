@@ -81,3 +81,9 @@ export function isAdminKey(given: string | undefined | null): boolean {
   const a = Buffer.from(given), b = Buffer.from(adminKey())
   return a.length === b.length && timingSafeEqual(a, b)
 }
+
+export const findProfile = (id: string) => (db().prepare('select id, code from profiles where id = ?').get(id) as { id: string, code: string } | undefined) ?? null
+
+/** Known crawlers by name. Never by "bot" alone: CUBOT is a phone. */
+export const isCrawler = (agent: string | undefined) =>
+  /\b(googlebot|google-inspectiontool|storebot-google|bingbot|yandex(bot|images|renderresourcesbot)|baiduspider|duckduckbot|applebot|slurp|petalbot|semrushbot|ahrefsbot|mj12bot|dotbot|gptbot|claudebot|ccbot|perplexitybot|amazonbot|bytespider|twitterbot|facebookexternalhit|linkedinbot|telegrambot|discordbot|whatsapp|chrome-lighthouse)\b/i.test(agent ?? '')

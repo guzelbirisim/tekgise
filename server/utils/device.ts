@@ -1,20 +1,19 @@
 import type { H3Event } from 'h3'
-import { ensureProfile, isAdminKey, newProfileId } from '../../core/profile.ts'
+import { ensureProfile, isAdminKey, isCrawler, newProfileId } from '../../core/profile.ts'
 
 const YEAR = 60 * 60 * 24 * 365
-const CRAWLER = /bot\b|crawl|spider|slurp|facebookexternalhit|lighthouse|uptime/i
-const CRAWLER_PROFILE = 'crawler-shared-by-all-of-them'
 
 /** Saved events and alerts belong to a profile, which this browser's long-lived cookie points at. */
 export function deviceId(event: H3Event): string {
-  // Crawlers keep no cookies and would leave a new profile behind on every visit; they share one.
-  if (CRAWLER.test(getRequestHeader(event, 'user-agent') ?? '')) {
-    ensureProfile(CRAWLER_PROFILE)
-    return CRAWLER_PROFILE
-  }
   let id = getCookie(event, 'cihaz')
   if (!id || !/^[\w-]{20,}$/.test(id)) {
     id = newProfileId()
+    // A crawler keeps no cookies and would leave a profile behind on every visit. It gets an id that is stored nowhere
+    // and belongs to nobody, and can change nothing. Anyone may claim to be one; that only loses them their own profile.
+    if (isCrawler(getRequestHeader(event, 'user-agent'))) {
+      if (event.method !== 'GET' && event.method !== 'HEAD') throw createError({ statusCode: 403, message: 'Bu işlem tarayıcı botlarına kapalı' })
+      return id
+    }
     setDevice(event, id)
   }
   ensureProfile(id)
