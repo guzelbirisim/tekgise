@@ -16,7 +16,7 @@ pnpm dev                  # http://localhost:3000
 pnpm test
 ```
 
-While running, the site refreshes itself daily at 05:00. `pnpm ingest all` does the same by hand. Bubilet limits requests, so its events are read all day at the fastest pace it accepts (`core/trickle.ts`).
+While running, the site refreshes itself daily at 05:00. `pnpm ingest all` does the same by hand. Bubilet limits requests, so its events are read all day at the fastest pace it accepts (`core/trickle.ts`). Events are rebuilt on a thread of their own, so the site keeps answering (`core/rebuild.ts`).
 
 Data lives in `data/tekgise.db` (SQLite). It holds alerts, saved events, corrections, page addresses and past events, so back it up.
 

@@ -42,8 +42,9 @@ async function make(url: string, width: number, file: string): Promise<Buffer | 
   if (active >= AT_ONCE) await new Promise<void>(go => waiting.push(go))
   else active++
   try {
+    // The larger ones go to screens with two or three dots to a pixel, where finer flaws do not show.
     const { default: sharp } = await import('sharp')
-    const small = await sharp(await download(url), { limitInputPixels: 5e7 }).rotate().resize({ width, withoutEnlargement: true }).webp({ quality: 76 }).toBuffer()
+    const small = await sharp(await download(url), { limitInputPixels: 5e7 }).rotate().resize({ width, withoutEnlargement: true }).webp({ quality: width > 320 ? 62 : 74 }).toBuffer()
     // A copy that cannot be kept is still a picture to show.
     try {
       mkdirSync(DIR, { recursive: true, mode: 0o700 })

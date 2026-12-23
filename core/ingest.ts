@@ -1,5 +1,4 @@
 // The ingest steps, shared by the command line (core/cli.ts) and the server's scheduled refresh.
-import { build } from './build.ts'
 import { CONNECTORS as MAIN_CONNECTORS } from './connectors.ts'
 import type { Connector } from './connectors.ts'
 import { EXTRA_CONNECTORS } from './connectors-extra.ts'
@@ -7,6 +6,7 @@ import { applyDetail, applyKeys, applyList, db, detailQueue, recordRun, rowsFor,
 import { lookUpGenres } from './genres.ts'
 import type { Listing } from './db.ts'
 import { notify } from './notify.ts'
+import { rebuild, settled } from './rebuild.ts'
 import { fold, NOT_AN_EVENT } from './text.ts'
 
 // TEKGISE_ONLY and TEKGISE_SKIP (comma-separated seller ids) limit a run.
@@ -26,7 +26,11 @@ function fillPrices(rows: Listing[]): Listing[] {
 }
 
 /** Every session of one event, from the seller. */
-export const fetchDetail = async (c: Connector, key: string) => fillPrices(await c.detail!(key, stubFor(c.source, key), rowsFor(c.source, key)))
+export async function fetchDetail(c: Connector, key: string) {
+  try { return fillPrices(await c.detail!(key, stubFor(c.source, key), rowsFor(c.source, key))) }
+  // Whatever came of it is stored next.
+  finally { await settled() }
+}
 
 const listedWithin = (source: string, hours: number) => !!db().prepare(`select 1 from runs where source = ? and kind = 'list' and ok = 1 and at > ? limit 1`).get(source, new Date(Date.now() - hours * 3600e3).toISOString())
 
@@ -35,6 +39,7 @@ export async function list(only?: string) {
   await Promise.all(CONNECTORS.filter(c => !only || c.source === only).map(async (c) => {
     try {
       const { rows: listed, keys, detailed } = await c.list()
+      await settled()
       // Never shown, and their pages only fail.
       const rows = listed?.filter(r => !NOT_AN_EVENT.test(fold(r.title)))
       const count = rows ? new Set(rows.map(r => r.eventKey)).size : keys?.length ?? 0
@@ -53,6 +58,7 @@ export async function list(only?: string) {
       log(c.label, 'listed', rows?.length ?? keys?.length ?? 0)
     }
     catch (e: any) {
+      await settled()
       log(c.label, 'list failed:', e.message)
       // A seller that limits requests may refuse just now; its last catalogue will do for another day.
       if (c.trickle && e.status === 429 && listedWithin(c.source, 48)) return
@@ -82,7 +88,7 @@ export async function detail(max: number, only?: string, skipTrickled = false) {
         if (++streak >= 8) { log(c.label, 'stopping after repeated failures:', e.message); break }
       }
       if (++done % 100 === 0) log(c.label, `${done}/${queue.length}`, `(${empty} empty, ${failed} failed)`)
-      if (done % 500 === 0) log('rebuilt', build({ record: false }))
+      if (done % 500 === 0) log('rebuilt', await rebuild({ record: false }))
     }
     log(c.label, 'details done', done, `(${empty} empty, ${failed} failed)`)
     if (done) recordRun(c.source, 'detail', done, failed + empty < Math.max(3, done * 0.3), failed + empty ? `${empty} boş, ${failed} hatalı` : undefined)
@@ -103,10 +109,10 @@ export async function refresh(max = 1800) {
   const started = Date.now()
   try {
     await list()
-    log('built', build({ record: false }))
+    log('built', await rebuild({ record: false }))
     await detail(max, undefined, true)
     await lookUpGenres(150)
-    const built = build()
+    const built = await rebuild()
     const alerts = await notify()
     db().prepare('insert or replace into meta (key, value) values (?, ?)').run('refreshed_at', new Date().toISOString())
     log('refresh done', built, alerts)

@@ -1,8 +1,9 @@
 // Hand corrections: split a wrong merge, merge two events the matcher missed, fix a category.
 // Each change is stored and then the events are rebuilt, so it survives every later refresh.
-import { build, groupKey, titleKey } from './build.ts'
+import { groupKey, titleKey } from './build.ts'
 import { CATEGORY_BY_ID } from './categories.ts'
 import { db } from './db.ts'
+import { rebuild } from './rebuild.ts'
 import { titleTokens } from './text.ts'
 
 interface Group { key: string, source: string }
@@ -23,7 +24,7 @@ function eventOf(key: string): string | null {
 const now = () => new Date().toISOString()
 
 /** Take one seller's listing out of an event it was wrongly merged into. */
-export function splitSeller(eventId: string, source: string) {
+export async function splitSeller(eventId: string, source: string) {
   const groups = groupsOf(eventId)
   const out = groups.filter(g => g.source === source), stay = groups.filter(g => g.source !== source)
   if (!out.length || !stay.length) return null
@@ -34,18 +35,18 @@ export function splitSeller(eventId: string, source: string) {
       d.prepare('insert or ignore into overrides (kind, a, b, note, created_at) values (?, ?, ?, ?, ?)').run('split', a.key, b.key, source, now())
     }
   }
-  build({ record: false })
+  await rebuild({ record: false })
   return { id: eventOf(stay[0]!.key), other: eventOf(out[0]!.key) }
 }
 
 /** Join two events the matcher kept apart. */
-export function mergeEvents(eventId: string, otherId: string) {
+export async function mergeEvents(eventId: string, otherId: string) {
   const a = groupsOf(eventId), b = groupsOf(otherId)
   if (!a.length || !b.length || eventId === otherId) return null
   const d = db()
   for (const x of a) for (const y of b) d.prepare(`delete from overrides where kind = 'split' and ((a = ? and b = ?) or (a = ? and b = ?))`).run(x.key, y.key, y.key, x.key)
   d.prepare('insert or ignore into overrides (kind, a, b, created_at) values (?, ?, ?, ?)').run('merge', a[0]!.key, b[0]!.key, now())
-  build({ record: false })
+  await rebuild({ record: false })
   return { id: eventOf(a[0]!.key) }
 }
 
@@ -88,14 +89,14 @@ export function listCorrections() {
   return { overrides, categories }
 }
 
-export function undoOverride(id: number) {
+export async function undoOverride(id: number) {
   const done = db().prepare('delete from overrides where id = ?').run(id).changes > 0
-  if (done) build({ record: false })
+  if (done) await rebuild({ record: false })
   return done
 }
 
-export function undoCategory(key: string) {
+export async function undoCategory(key: string) {
   const done = db().prepare('delete from cat_overrides where title_key = ?').run(key).changes > 0
-  if (done) build({ record: false })
+  if (done) await rebuild({ record: false })
   return done
 }

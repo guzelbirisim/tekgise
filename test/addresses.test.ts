@@ -54,15 +54,15 @@ describe('an event keeps its address', () => {
     expect(movedPath('/e/0000000000')).toBeNull()
   })
 
-  it('when two are merged, and gets the second back when they are split again', () => {
+  it('when two are merged, and gets the second back when they are split again', async () => {
     const a = listing('biletix', 'b1', 'Teoman'), b = listing('bubilet', 'b2', 'Bambaşka Bir Gece', { startsAt: `${day(10)}T18:00` })
     put(a); put(b); build()
     const first = idAt('biletix', 'b1'), second = idAt('bubilet', 'b2')
     expect(first).not.toBe(second)
-    const merged = mergeEvents(first, second)!.id!
+    const merged = (await mergeEvents(first, second))!.id!
     const gone = merged === first ? second : first
     expect(getEvent(gone)!.event.id).toBe(merged)
-    splitSeller(merged, 'bubilet')
+    await splitSeller(merged, 'bubilet')
     const ids = [idAt('biletix', 'b1'), idAt('bubilet', 'b2')]
     expect(new Set(ids).size).toBe(2)
     expect(ids).toContain(merged)

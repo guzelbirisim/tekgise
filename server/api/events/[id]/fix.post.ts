@@ -6,12 +6,12 @@ export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')!
   const body = await bodyOf(event)
   if (body.action === 'split' && body.source) {
-    const result = splitSeller(id, body.source)
+    const result = await splitSeller(id, body.source)
     if (!result) throw createError({ statusCode: 400, message: 'Bu satıcı bu etkinlikten ayrılamıyor' })
     return result
   }
   if (body.action === 'merge' && body.other) {
-    const result = mergeEvents(id, body.other)
+    const result = await mergeEvents(id, body.other)
     if (!result) throw createError({ statusCode: 400, message: 'Bu iki etkinlik birleştirilemiyor' })
     return result
   }

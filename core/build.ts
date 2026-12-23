@@ -208,7 +208,7 @@ function isOngoing(starts: string[]): boolean {
  * `record: false` rebuilds without logging price and availability changes. The refresh rebuilds after the catalogue and
  * every few hundred details, and those half-done states made prices and sellers flap in the alerts twice a day.
  */
-export function build({ record = true } = {}) {
+export function build({ record = true, beforeWrite }: { record?: boolean, beforeWrite?: () => void } = {}) {
   const d = db()
   const today = nowLocal().slice(0, 10)
   const stale = new Date(Date.now() - 4 * 86400e3).toISOString()
@@ -452,6 +452,7 @@ export function build({ record = true } = {}) {
     if (near && near.km <= 0.3) venueDistrict.set(v.slug, venueDistrict.get(near.slug)!)
   }
 
+  beforeWrite?.()
   tx(() => {
     const passed = nowLocal()
     d.prepare(`insert or replace into past_events (id, starts_at, title, cat, city, venue, venue_slug, image)

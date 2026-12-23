@@ -1,6 +1,6 @@
 // Where the browser gets a poster in a given width; shared by the server and the pages.
 
-export const POSTER_WIDTHS = [320, 640] as const
+export const POSTER_WIDTHS = [320, 480, 640] as const
 
 /** Sellers whose posters come in one size only: the site makes the small ones itself (posters.ts). */
 export const RESIZED_HOSTS = new Set(['www.biletix.com', 'b6s54eznn8xq.merlincdn.net', 'cdn.mobilet.com', 'www.biletimgo.com', 'cdn.bugece.co', 'issanat.com.tr'])

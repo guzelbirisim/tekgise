@@ -10,6 +10,7 @@ import { hallKey, ownTokens } from './build.ts'
 import { db } from './db.ts'
 import { sleep } from './http.ts'
 import { kmFromCity } from './places.ts'
+import { settled } from './rebuild.ts'
 import { cityOf, districtOf, fold } from './text.ts'
 
 const AGENT = 'Tekgise/1.0 (+https://tekgise.guzelbirisim.com)'
@@ -103,6 +104,7 @@ export async function geocode(pause = PAUSE_MS) {
       if (asked && asked + 1 + streets.length > PER_RUN) break
       let hit = (await search(`${hall.name}, ${hall.city}`)).find(h => isHall(h, hall))
       for (const q of streets) hit ??= (await search(q)).find(h => isAddress(h, hall))
+      await settled()
       d.prepare('insert or replace into geocodes (key, lat, lon, found, at) values (?, ?, ?, ?, ?)').run(key, hit ? Number(hit.lat) : null, hit ? Number(hit.lon) : null, hit?.display_name ?? null, new Date().toISOString())
       if (hit) found++
       if (asked >= PER_RUN) break

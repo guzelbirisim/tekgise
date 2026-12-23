@@ -4,11 +4,11 @@
 // in April every ten days. How fast: requests come closer together while the seller answers. After a 429 we wait until it
 // answers again; the pages read since the last time, divided by all that time including the wait, is the pace it really
 // allows. We go on at that pace and speed up from it, slowly at first. A 403 is a block, not a limit: leave for hours.
-import { build } from './build.ts'
 import type { Connector } from './connectors.ts'
 import { applyDetail, db, recordRun } from './db.ts'
 import { HttpError, setPace } from './http.ts'
 import { CONNECTORS, fetchDetail, isRefreshing, log } from './ingest.ts'
+import { rebuild, settled } from './rebuild.ts'
 import { nowLocal } from './text.ts'
 
 const HOUR = 3600e3
@@ -138,13 +138,14 @@ export async function trickle() {
   if (busy) return
   busy = true
   try {
+    await settled()
     const results = await Promise.all(CONNECTORS.filter(c => c.trickle).map(async c => [c.source, await read(c)] as const))
     const fresh = Number(getMeta('trickled') ?? 0) + results.reduce((n, [, r]) => n + (r?.done ?? 0), 0)
     setMeta('trickled', String(fresh))
     // A rebuild holds the site up for some seconds, so new pages wait for others: an hour when there are many, else six.
     const age = Date.now() - Date.parse(getMeta('built_at') ?? '1970-01-01')
     if (fresh && !isRefreshing() && age > (fresh >= 300 ? HOUR : 6 * HOUR)) {
-      log('built', build({ record: false }))
+      log('built', await rebuild({ record: false }))
       setMeta('trickled', '0')
     }
     return Object.fromEntries(results.filter(([, r]) => r))

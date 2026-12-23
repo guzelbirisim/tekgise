@@ -1,6 +1,7 @@
 // Fills in concert genres that no seller supplied, from MusicBrainz (open data, one request a second).
 import { db } from './db.ts'
 import { sleep } from './http.ts'
+import { settled } from './rebuild.ts'
 import { fold } from './text.ts'
 
 // MusicBrainz tags → our sub-categories. First match wins, so the specific ones come first.
@@ -61,6 +62,7 @@ export async function lookUpGenres(max: number) {
       if (hit?.tags?.length) sub = genreOf(hit.tags)
     }
     catch { /* a failed lookup is retried on a later run */ continue }
+    await settled()
     d.prepare('insert or replace into artist_genres (slug, sub, source, at) values (?, ?, ?, ?)').run(a.slug, sub, 'musicbrainz', new Date().toISOString())
     if (sub) found++
     await sleep(1100)
