@@ -13,9 +13,12 @@ export default defineEventHandler(async (event) => {
     seen.set(key, n)
     return n > most
   }
-  // One connection, one connection about one event, and the larger IPv6 block some connections are given (a /48).
-  const network = networkOf(address)
-  const tooMany = [over(network, PER_NETWORK), over(`${network} ${id}`, PER_EVENT), over(`block ${networkOf(address, 3)}`, PER_PROVIDER_BLOCK)].some(Boolean)
+  // An id that cannot exist is refused before anything is remembered about it.
+  if (!/^[0-9a-f]{10}$/.test(id)) throw createError({ statusCode: 404, message: 'Etkinlik bulunamadı' })
+  // One connection, and the larger IPv6 block some connections are given (a /48); then each of them about one event.
+  // In this order, stopping at the first: whoever is over the limit adds nothing more to memory.
+  const network = networkOf(address), block = `block ${networkOf(address, 3)}`
+  const tooMany = over(network, PER_NETWORK) || over(block, PER_PROVIDER_BLOCK) || over(`${network} ${id}`, PER_EVENT) || over(`${block} ${id}`, PER_EVENT * 2)
   const body = await readBody<{ kind?: unknown, note?: unknown } | null>(event)
   const result = tooMany ? 'limit' : addReport(deviceId(event), id, body?.kind, body?.note)
   if (result === 'limit') throw createError({ statusCode: 429, message: 'Şu an çok fazla bildirim var. Daha sonra yeniden dene.' })
