@@ -56,6 +56,14 @@ describe('geocode', () => {
     expect(at()).toBe(41.036)
     expect(ask).toHaveBeenCalledTimes(2)
   })
+  it('reads an answer before pausing, so the time limit cannot cut it off', async () => {
+    const answers: Response[] = []
+    vi.stubGlobal('fetch', vi.fn(async () => { answers.push(Response.json([poi])); return answers[0] }))
+    const run = geocode(200)
+    await new Promise(r => setTimeout(r, 80))
+    expect(answers[0]!.bodyUsed).toBe(true)
+    expect(await run).toEqual({ asked: 1, found: 1 })
+  })
   it('remembers what was not found', async () => {
     const ask = vi.fn(async () => Response.json([]))
     vi.stubGlobal('fetch', ask)

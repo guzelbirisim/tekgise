@@ -74,10 +74,12 @@ export async function geocode(pause = PAUSE_MS) {
   const search = async (q: string): Promise<Hit[]> => {
     asked++
     const res = await fetch(`${base.replace(/\/$/, '')}/search?${new URLSearchParams({ q, format: 'jsonv2', limit: '5', countrycodes: 'tr', 'accept-language': 'tr' })}`, { headers: { 'user-agent': AGENT }, signal: AbortSignal.timeout(15_000) })
+    // Read before the pause, which outlasts the request's time limit.
+    const body = await res.text()
     // The pause belongs to the request, so nothing can follow it too soon.
     await sleep(pause)
     if (!res.ok) throw Object.assign(new Error(`geocoder: HTTP ${res.status}`), { status: res.status })
-    return await res.json() as Hit[]
+    return JSON.parse(body) as Hit[]
   }
   try {
     const known = new Set((d.prepare('select key from geocodes where lat is not null or at > ?').all(new Date(Date.now() - ASK_AGAIN * 86400e3).toISOString()) as { key: string }[]).map(r => r.key))
