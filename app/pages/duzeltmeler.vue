@@ -9,6 +9,12 @@ interface Corrections {
 
 const { data: loose, refresh: reloadLoose } = useLazyFetch<{ total: number, items: CardEvent[] }>('/api/events', { query: { kategori: 'diger', tukenen: '1' } })
 const { data: done, refresh: reloadDone } = useFetch<Corrections>('/api/corrections', { server: false })
+interface Reported { id: string, title: string, venue: string | null, city: string | null, nextStart: string | null, gone: boolean, reports: { kind: string, note: string | null, at: string }[] }
+const { data: reported, refresh: reloadReported } = useFetch<Reported[]>('/api/reports', { server: false })
+async function close(id: string) {
+  await $fetch('/api/reports/close', { method: 'POST', body: { id } })
+  await reloadReported()
+}
 const busy = ref<string | null>(null)
 const me = useMe()
 
@@ -25,6 +31,7 @@ async function undo(body: { id?: number, key?: string }) {
   await Promise.all([reloadLoose(), reloadDone()])
 }
 
+const link = resolveComponent('NuxtLink')
 const choices = CATEGORY_LIST.filter(c => c.id !== 'diger')
 useSeo(() => ({ title: 'Düzeltmeler – tekgişe' }))
 </script>
@@ -33,6 +40,20 @@ useSeo(() => ({ title: 'Düzeltmeler – tekgişe' }))
   <main class="wrap page">
     <h1>Düzeltmeler</h1>
     <p v-if="me.me.value && !me.admin.value" class="locked">Düzeltme yapmak için bu cihazın yetkisi yok. <NuxtLink to="/cihazlar">Cihazlar</NuxtLink> sayfasından yönetici anahtarını gir.</p>
+
+    <section v-if="reported?.length">
+      <h2>Ziyaretçilerin bildirdikleri <span class="tabular">{{ reported.length }}</span></h2>
+      <ul class="rows">
+        <li v-for="r in reported" :key="r.id">
+          <component :is="r.gone ? 'span' : link" :to="r.gone ? undefined : `/e/${r.id}`" class="what reported">
+            <strong>{{ r.title }}</strong>
+            <small>{{ r.gone ? 'Artık listelenmiyor' : [r.venue, r.city, r.nextStart && dayShort(r.nextStart)].filter(Boolean).join(', ') }}</small>
+            <span v-for="(x, i) in r.reports" :key="i">{{ REPORT_LABELS[x.kind] ?? x.kind }}<template v-if="x.note">: {{ x.note }}</template> <small>{{ ago(x.at) }}</small></span>
+          </component>
+          <button class="chip small" @click="close(r.id)">Tamam</button>
+        </li>
+      </ul>
+    </section>
 
     <section>
       <h2>Kategorisi belirsiz etkinlikler <span class="tabular">{{ loose?.total ?? 0 }}</span></h2>
@@ -90,6 +111,7 @@ h2 span { margin-left: 6px; font-family: var(--body); font-size: 0.9rem; font-we
 .rows li { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 12px 0; border-top: 1px solid var(--gece-3); transition: opacity 0.2s; }
 .rows li.busy { opacity: 0.4; }
 .what { display: grid; min-width: 0; flex: 0 1 34ch; }
+.what.reported { flex-basis: 70ch; overflow-wrap: anywhere; }
 .what small { color: var(--soluk); font-size: 0.84rem; }
 a.what:hover strong { text-decoration: underline; text-decoration-color: var(--isik); text-underline-offset: 3px; }
 .picks { flex: 1; min-width: 0; margin: 0; padding: 0; }

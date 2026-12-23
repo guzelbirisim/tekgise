@@ -23,6 +23,9 @@ export const mapsUrl = (name: string, city?: string | null) =>
 
 export const SELLER_NAMES: Record<string, string> = { biletix: 'Biletix', passo: 'Passo', bubilet: 'Bubilet', biletinial: 'Biletinial', bugece: 'Bugece', mobilet: 'Mobilet', biletimgo: 'BiletimGO', issanat: 'İş Sanat' }
 
+/** What a visitor can report about an event; the keys are the ones core/reports.ts accepts. */
+export const REPORT_LABELS: Record<string, string> = { fiyat: 'Fiyat', tarih: 'Tarih ya da saat', mekan: 'Mekan ya da şehir', iptal: 'Etkinlik iptal', diger: 'Başka bir şey' }
+
 /** "3 saat önce", "dün", "4 gün önce" for an ISO time. */
 export function ago(iso: string | null | undefined): string {
   if (!iso) return ''

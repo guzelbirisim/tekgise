@@ -119,6 +119,11 @@ create table if not exists event_changes (
 );
 create index if not exists event_changes_event on event_changes (event_id, at);
 
+-- What each seller asked for each date, noted whenever it changed (prices.ts). price null: sold out.
+create table if not exists price_log (source text not null, event_key text not null, starts_at text not null, price real, at text not null, primary key (source, event_key, starts_at, at)) without rowid;
+-- Mistakes reported by visitors (reports.ts). Closing one deletes it.
+create table if not exists reports (event_id text not null, kind text not null, profile text not null, title text not null, note text, at text not null, primary key (event_id, kind, profile));
+
 -- One row per connector run, for the status page.
 create table if not exists runs (id integer primary key, source text not null, kind text not null, at text not null, count integer, ok integer not null, note text);
 create index if not exists runs_source on runs (source, at);

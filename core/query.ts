@@ -1,6 +1,7 @@
 // Read side: everything the site asks the database.
 import { CATEGORIES } from './categories.ts'
 import { db, LIST_PRICE_SOURCES } from './db.ts'
+import { priceHistory } from './prices.ts'
 import { editDistance, fold, nowLocal } from './text.ts'
 
 export const SELLER_LABELS: Record<string, string> = { biletix: 'Biletix', passo: 'Passo', bubilet: 'Bubilet', biletinial: 'Biletinial', bugece: 'Bugece', mobilet: 'Mobilet', biletimgo: 'BiletimGO', issanat: 'İş Sanat' }
@@ -214,7 +215,7 @@ export function getEvent(id: string) {
     ? d.prepare(`select id, title, cat, image, first_start as nextStart, price_min as priceMin, sellers, venue, city, sessions, sold_out as soldOut, saving from events
         where venue_slug = ? and id != ? and ongoing = 0 order by first_start limit 8`).all(event.venueSlug, id)
     : []
-  return { event, offers, nearby, similar: similarTo(event), artists, changes }
+  return { event, offers, nearby, similar: similarTo(event), artists, changes, prices: priceHistory(id) }
 }
 
 /** Other events of the same kind in the same city that still have tickets: the same show elsewhere first, then the same genre, then the closest date. */

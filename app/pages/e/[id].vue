@@ -4,7 +4,7 @@ interface Change { kind: string, old: string, new: string, at: string }
 
 const route = useRoute()
 const favorites = useFavorites()
-const request = useLazyFetch<{ event: any, offers: Offer[], nearby: any[], similar: any[], artists: { slug: string, name: string }[], changes: Change[] }>(`/api/events/${route.params.id}`)
+const request = useLazyFetch<{ event: any, offers: Offer[], nearby: any[], similar: any[], artists: { slug: string, name: string }[], changes: Change[], prices: { session: string, steps: { at: string, price: number | null, source: string | null }[] }[] }>(`/api/events/${route.params.id}`)
 const { data, error, status, refresh } = request
 useMissing(request)
 
@@ -56,6 +56,8 @@ const shareText = computed(() => {
   const first = sessions.value[0]
   return [event.value.title, first && `${dayShort(first.startsAt)} ${timeOf(first.startsAt)}`, [event.value.venue, event.value.venue?.includes(event.value.city) ? null : event.value.city].filter(Boolean).join(', ')].filter(Boolean).join(' · ')
 })
+// The price history says it better, and per date: an event's lowest price also rises when a cheap date passes.
+const changes = computed(() => data.value!.changes.filter(c => !c.kind.startsWith('price_') || (!data.value!.prices.length && sessions.value.length === 1)))
 const longText = ref(false)
 const calendarLink = (startsAt: string) => `/takvim/${event.value.id}.ics?t=${encodeURIComponent(startsAt)}`
 
@@ -161,10 +163,12 @@ useSeo(() => {
           </p>
         </section>
 
-        <section v-if="data.changes.length" class="history" aria-label="Değişiklikler">
+        <PriceHistory v-if="data.prices.length" :histories="data.prices" />
+
+        <section v-if="changes.length" class="history" aria-label="Değişiklikler">
           <h2>Neler değişti</h2>
           <ul>
-            <li v-for="c in data.changes" :key="c.at + c.kind"><span>{{ changeText(c) }}</span><small>{{ ago(c.at) }}</small></li>
+            <li v-for="c in changes" :key="c.at + c.kind"><span>{{ changeText(c) }}</span><small>{{ ago(c.at) }}</small></li>
           </ul>
         </section>
 
@@ -181,6 +185,7 @@ useSeo(() => {
           </button>
           <ShareButton :title="event.title" :text="shareText" :path="`/e/${event.id}`" />
         </div>
+        <ReportButton :id="event.id" :key="event.id" />
 
         <EventFix v-if="me.admin.value" :id="event.id" :cat="event.cat" :sub="event.sub" :sellers="event.sellers" />
       </div>

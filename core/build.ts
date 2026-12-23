@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { CATEGORY_BY_ID, fromSeller, fromTitle, genreFromTitle, notAConcert } from './categories.ts'
 import type { Placed } from './categories.ts'
 import { db, LIST_PRICE_SOURCES, tx } from './db.ts'
+import { logPrices } from './prices.ts'
 import { KNOWN_GENRES } from './genres.ts'
 import { fixCoords, settlePlace } from './places.ts'
 import { cityOf, cleanTitle, districtOf, fold, istanbulSide, km, namedDistrict, NOT_AN_EVENT, nowLocal, slugify, tidy, titleTokens, venueTokens } from './text.ts'
@@ -502,6 +503,7 @@ export function build({ record = true } = {}) {
     for (const [slug, count] of artistCount) d.prepare('insert or replace into artists (slug, name, image, events) values (?, ?, ?, ?)').run(slug, mostCommon(artistNames.get(slug)!)!, artistImage.get(slug) ?? null, count)
     for (const v of venues) d.prepare('insert or replace into venues (slug, name, city, lat, lon, events) values (?, ?, ?, ?, ?, ?)').run(v.slug, venueName.get(v.slug)!, v.city, v.lat, v.lon, v.events)
     d.prepare('delete from event_changes where at < ?').run(new Date(Date.now() - 45 * 86400e3).toISOString())
+    if (record) logPrices(nowIso)
     d.prepare('insert or replace into meta (key, value) values (?, ?)').run('built_at', nowIso)
   })
 

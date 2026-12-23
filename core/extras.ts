@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { db } from './db.ts'
 import { matchingEventIds, paramsFromQuery, searchEvents, SELLER_LABELS } from './query.ts'
 import type { SearchParams } from './query.ts'
+import { openReports } from './reports.ts'
 import { localIso, nowLocal } from './text.ts'
 
 const addDays = (iso: string, n: number) => {
@@ -123,5 +124,5 @@ export function getStatus() {
   })
   const totals = d.prepare(`select count(*) as events, sum(instr(sellers, ',') > 0) as multiSeller, sum(price_min is null) as unpriced, sum(cat = 'diger') as uncategorised, sum(ongoing) as ongoing from events`).get()
   const corrections = (d.prepare('select count(*) as n from overrides').get() as any).n + (d.prepare('select count(*) as n from cat_overrides').get() as any).n
-  return { sources, totals, corrections, builtAt: meta('built_at'), refreshedAt: meta('refreshed_at'), failedDeploy: failedDeploy() }
+  return { sources, totals, corrections, builtAt: meta('built_at'), refreshedAt: meta('refreshed_at'), failedDeploy: failedDeploy(), openReports: openReports() }
 }
