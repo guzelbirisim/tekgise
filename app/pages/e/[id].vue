@@ -63,7 +63,7 @@ useSeo(() => {
   const where = [e.venue, e.city].filter(Boolean).join(', ')
   const when = first ? `${dayShort(first.startsAt)} ${timeOf(first.startsAt)}${sessions.value.length > 1 ? ` ve ${sessions.value.length - 1} tarih daha` : ''}` : ''
   return {
-    title: `${e.title}${e.city ? ` ${e.city}` : ''} biletleri – tekgişe`,
+    title: `${e.title}${e.city && !e.title.toLocaleLowerCase('tr').includes(e.city.toLocaleLowerCase('tr')) ? ` ${e.city}` : ''} biletleri – tekgişe`,
     description: `${[e.title, where, when].filter(Boolean).join(' · ')}. ${sellers.length > 1 ? `${joinNames(sellers)} fiyatlarını karşılaştır` : `Bilet: ${sellers[0] ?? 'satıcıda'}`}${e.priceMin ? `, ${lira(e.priceMin)}'den başlayan fiyatlar` : ''}.`,
     path, image: e.image, index: sessions.value.length > 0,
     schema: eventSchema(e, sessions.value.slice(0, 10), site + path, sellerName),
