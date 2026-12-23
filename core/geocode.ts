@@ -57,9 +57,9 @@ export function isHall(h: Hit, hall: Hall): boolean {
   return small.every(t => big.includes(t)) && (small.length > 1 || big.length === 1)
 }
 
-/** Its address: a house, or a street short enough to stand for one. */
+/** Its address: a house, or a side street short enough to stand for one. Avenues are stored in short pieces, any of which may come back. */
 export const isAddress = (h: Hit, hall: Hall) => inPlace(h, hall)
-  && (h.type === 'house' || h.category === 'building' || (h.category === 'highway' && sizeKm(h) <= MAX_STREET_KM))
+  && (h.type === 'house' || h.category === 'building' || (h.category === 'highway' && /\bsoka(k|gi)\b/.test(fold(h.name)) && sizeKm(h) <= MAX_STREET_KM))
 
 const meta = (key: string) => (db().prepare('select value from meta where key = ?').get(key) as { value: string } | undefined)?.value
 let busy = false

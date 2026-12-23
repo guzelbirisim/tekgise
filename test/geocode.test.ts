@@ -30,6 +30,7 @@ describe('reading answers', () => {
   it('accepts a short street, not an avenue or a neighbourhood', () => {
     expect(isAddress(street, bigudi)).toBe(true)
     expect(isAddress({ ...street, boundingbox: ['41.00', '41.05', '28.95', '29.00'] }, bigudi)).toBe(false)
+    expect(isAddress({ ...street, name: 'Muallim Naci Caddesi' }, bigudi)).toBe(false)
     expect(isAddress({ ...street, category: 'boundary', type: 'administrative' }, bigudi)).toBe(false)
   })
 })
