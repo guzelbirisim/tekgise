@@ -2,7 +2,16 @@
 import { db } from './db.ts'
 
 export const REPORT_KINDS = ['fiyat', 'tarih', 'mekan', 'iptal', 'diger'] as const
-const PER_DAY = 10, MOST_OPEN = 500
+const PER_DAY = 10, PER_EVENT = 20, MOST_OPEN = 500
+
+/** Who to count a request against: an IPv6 connection owns a whole /64 and can use a new address every time. */
+export function networkOf(address: string): string {
+  if (!address.includes(':')) return address
+  const [head = '', tail] = address.toLowerCase().split('::')
+  const left = head ? head.split(':') : [], right = tail ? tail.split(':') : []
+  const all = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right]
+  return all.slice(0, 4).map(g => g.replace(/^0+(?=.)/, '')).join(':')
+}
 
 export type ReportResult = 'ok' | 'invalid' | 'missing' | 'limit'
 
@@ -14,9 +23,11 @@ export function addReport(profile: string, eventId: string, kind: unknown, note:
   const text = String(note ?? '').replace(/[\p{Cc}\p{Cf}]+/gu, ' ').trim().slice(0, 300) || null
   if (kind === 'diger' && !text) return 'invalid'
   const count = (sql: string, ...args: string[]) => (d.prepare(sql).get(...args) as { n: number }).n
-  if (count('select count(*) as n from reports where profile = ? and at > ?', profile, new Date(Date.now() - 86400e3).toISOString()) >= PER_DAY || count('select count(*) as n from reports') >= MOST_OPEN) return 'limit'
+  if (count('select count(*) as n from reports where profile = ? and at > ?', profile, new Date(Date.now() - 86400e3).toISOString()) >= PER_DAY || count('select count(*) as n from reports where event_id = ?', eventId) >= PER_EVENT) return 'limit'
   // The same visitor saying it again replaces what they said before.
   d.prepare('insert or replace into reports (event_id, kind, profile, title, note, at) values (?, ?, ?, ?, ?, ?)').run(eventId, kind as string, profile, event.title, text, new Date().toISOString())
+  // A full list drops its oldest instead of refusing everyone who comes after.
+  d.prepare('delete from reports where (event_id, kind, profile) in (select event_id, kind, profile from reports order by at desc limit -1 offset ?)').run(MOST_OPEN)
   return 'ok'
 }
 
