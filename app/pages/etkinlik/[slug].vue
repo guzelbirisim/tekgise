@@ -2,9 +2,11 @@
 interface Offer { source: string, url: string, session: string, startsAt: string, venue: string, priceMin: number | null, priceMax: number | null, soldOut: number, detailed: number, suspect: number, seriesPrice: number, listPrice: number, checkedAt: string | null }
 interface Change { kind: string, old: string, new: string, at: string }
 
+// The short address opens the page too; the server sends a first visit on to the full one.
+definePageMeta({ alias: ['/e/:slug'] })
 const route = useRoute()
 const favorites = useFavorites()
-const request = useLazyFetch<{ event: any, offers: Offer[], nearby: any[], similar: any[], artists: { slug: string, name: string }[], changes: Change[], prices: { session: string, steps: { at: string, price: number | null, source: string | null }[] }[] }>(`/api/events/${route.params.id}`)
+const request = useLazyFetch<{ event: any, offers: Offer[], nearby: any[], similar: any[], artists: { slug: string, name: string }[], changes: Change[], prices: { session: string, steps: { at: string, price: number | null, source: string | null }[] }[] }>(`/api/events/${eventIdOf(String(route.params.slug))}`)
 const { data, error, status, refresh } = request
 useMissing(request)
 
@@ -65,7 +67,7 @@ const site = useRuntimeConfig().public.siteUrl
 const sellerName = (s: string) => SELLER_NAMES[s] ?? s
 useSeo(() => {
   if (!data.value) return { title: 'tekgişe' }
-  const e = event.value, first = sessions.value[0], path = `/e/${e.id}`
+  const e = event.value, first = sessions.value[0], path = eventPath(e)
   const sellers = [...new Set(data.value.offers.map(o => sellerName(o.source)))]
   const where = [e.venue, e.city].filter(Boolean).join(', ')
   const when = first ? `${dayShort(first.startsAt)} ${timeOf(first.startsAt)}${sessions.value.length > 1 ? ` ve ${sessions.value.length - 1} tarih daha` : ''}` : ''
@@ -104,11 +106,11 @@ useSeo(() => {
     <NuxtLink to="/" class="chip is-on">Etkinliklere dön</NuxtLink>
   </main>
   <main v-else class="page">
-    <div v-if="event.image" class="glow" aria-hidden="true"><img :src="event.image" alt="" referrerpolicy="no-referrer"></div>
+    <div v-if="event.image" class="glow" aria-hidden="true"><img :src="posterSrc(event.image, 320)" alt="" referrerpolicy="no-referrer"></div>
 
     <div class="wrap layout">
       <div class="art">
-        <Poster :src="event.image" :cat="event.cat" :alt="event.title" eager />
+        <Poster :src="event.image" :cat="event.cat" :alt="event.title" sizes="(max-width: 860px) 300px, 400px" eager />
       </div>
 
       <div class="info">
@@ -183,7 +185,7 @@ useSeo(() => {
           <button class="chip save" :aria-pressed="saved" @click="favorites.toggle(event.id)">
             <Icon :name="saved ? 'ph:heart-fill' : 'ph:heart'" />{{ saved ? 'Kaydedildi' : 'Kaydet' }}
           </button>
-          <ShareButton :title="event.title" :text="shareText" :path="`/e/${event.id}`" />
+          <ShareButton :title="event.title" :text="shareText" :path="eventPath(event)" />
         </div>
         <ReportButton :id="event.id" :key="event.id" />
 

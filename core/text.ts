@@ -3,7 +3,20 @@ import { ISTANBUL_DISTRICTS, ISTANBUL_NEIGHBOURHOODS, sideOfDistrict } from './i
 
 /** Lower-case with Turkish rules and fold Turkish letters to ASCII, so "İSTANBUL", "istanbul" and "Istanbul" compare equal. */
 export function fold(s: string | null | undefined): string {
-  return (s ?? '')
+  if (!s) return ''
+  let known = folded.get(s)
+  if (known === undefined) {
+    // A rebuild folds the same few thousand names hundreds of thousands of times.
+    if (folded.size >= 50_000) folded.clear()
+    if (s.length > 300) return foldAnew(s)
+    folded.set(s, known = foldAnew(s))
+  }
+  return known
+}
+const folded = new Map<string, string>()
+
+function foldAnew(s: string): string {
+  return s
     // Some sellers send decomposed letters ("s" + combining cedilla); compose them first.
     .normalize('NFC')
     .replace(/İ/g, 'i').replace(/I/g, 'i')
@@ -28,8 +41,8 @@ export function titleTokens(s: string): string[] {
   const squeezed = fold(s).replace(/ /g, '')
   return squeezed ? [squeezed] : []
 }
-/** Things sellers list that are not a show: season tickets, gift cards, car parks, their own tests. Matched on the folded title. */
-export const NOT_AN_EVENT = /\b(kombine\w*|sezon kart\w*|bipuan|hediye (ceki|kart\w*)|gift card|otopark\w*|yillik abonelik)\b|^test( etkinligi\b.*)?$/
+/** Things sellers list that are not a show: season tickets, memberships, gift cards, car parks, boat hire, transfers, their own tests. Matched on the folded title. */
+export const NOT_AN_EVENT = /\b(kombine\w*|sezon kart\w*|bipuan|hediye (ceki|kart\w*)|gift card|otopark\w*|yillik abonelik|uyelik program\w*|yat kiralama)\b|^ani bileti$|^transfer .*\bturu$|^test( etkinligi\b.*)?$/
 
 export const venueTokens = (s: string) => fold(s).split(' ').filter(t => t.length > 1 && !VENUE_FILLER.has(t))
 

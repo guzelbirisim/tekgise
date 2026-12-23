@@ -1,18 +1,34 @@
 <script setup lang="ts">
 // Sellers ship posters in every shape. The image is shown whole over a blurred copy of itself,
 // so a wide banner and a tall poster both fill the same frame without being cropped to nonsense.
-const props = defineProps<{ src: string | null, cat: string, alt: string, eager?: boolean }>()
+const props = defineProps<{ src: string | null, cat: string, alt: string, eager?: boolean, sizes?: string }>()
 
+// The small copy first; if that cannot be had, the seller's own file; then the category's icon.
+const whole = ref(false)
 const failed = ref(false)
-watch(() => props.src, () => { failed.value = false })
+watch(() => props.src, () => { whole.value = failed.value = false })
+// Both layers ask for the same file, so it is fetched once.
+const image = computed(() => {
+  const src = props.src!
+  const small = posterSrc(src, 320)
+  if (whole.value || small === src) return { src }
+  return { src: small, srcset: POSTER_WIDTHS.map(w => `${posterSrc(src, w)} ${w}w`).join(', '), sizes: props.sizes ?? '(max-width: 520px) 46vw, 230px' }
+})
+function onError() {
+  if (whole.value || !image.value.srcset) failed.value = true
+  else whole.value = true
+}
+// An error before the page came alive went unheard.
+const art = ref<HTMLImageElement>()
+onMounted(() => { if (art.value?.complete && !art.value.naturalWidth && art.value.currentSrc) onError() })
 const hue = computed(() => categoryOf(props.cat).hue)
 </script>
 
 <template>
   <div class="poster" :style="{ '--hue': hue }">
     <template v-if="src && !failed">
-      <img class="blur" :src="src" alt="" aria-hidden="true" referrerpolicy="no-referrer" loading="lazy" decoding="async">
-      <img class="art" :src="src" :alt="alt" referrerpolicy="no-referrer" :loading="eager ? 'eager' : 'lazy'" decoding="async" @error="failed = true">
+      <img class="blur" v-bind="image" alt="" aria-hidden="true" referrerpolicy="no-referrer" :loading="eager ? 'eager' : 'lazy'" decoding="async">
+      <img ref="art" class="art" v-bind="image" :fetchpriority="eager ? 'high' : undefined" :alt="alt" referrerpolicy="no-referrer" :loading="eager ? 'eager' : 'lazy'" decoding="async" @error="onError">
     </template>
     <div v-else class="empty">
       <Icon :name="categoryOf(cat).icon" />

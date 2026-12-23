@@ -1,4 +1,5 @@
 // One SQLite file holds everything: raw listings per seller, the merged events built from them, and the search index.
+import { randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -83,11 +84,24 @@ create table if not exists events (
   description text, description_source text
 );
 create index if not exists events_venue on events (venue_slug);
+create index if not exists events_image on events (image);
 
 create table if not exists artists (slug text primary key, name text not null, image text, events integer not null);
 create table if not exists event_artists (event_id text, slug text, primary key (event_id, slug));
 create index if not exists event_artists_slug on event_artists (slug);
 create table if not exists venues (slug text primary key, name text not null, city text, lat real, lon real, events integer not null);
+
+-- Which address each seller's entry (event) or hall name (venue) belongs to, and where given-up addresses lead (addresses.ts).
+create table if not exists address_keys (kind text not null, key text not null, id text not null, since text not null, at text not null, primary key (kind, key)) without rowid;
+create index if not exists address_keys_id on address_keys (kind, id);
+create table if not exists address_moves (kind text not null, old text not null, id text not null, primary key (kind, old)) without rowid;
+create index if not exists address_moves_id on address_moves (kind, id);
+
+-- Events whose last date has passed, so an artist's or venue's page outlives its tickets.
+create table if not exists past_events (id text not null, starts_at text not null, title text not null, cat text not null, city text, venue text, venue_slug text, image text, primary key (id, starts_at));
+create index if not exists past_events_venue on past_events (venue_slug);
+create index if not exists past_events_image on past_events (image);
+create table if not exists past_artists (event_id text not null, slug text not null, name text not null, primary key (slug, event_id));
 
 -- A saved search that reports events first seen after it was last looked at. One browser is one "device".
 create table if not exists alerts (
@@ -128,8 +142,9 @@ create table if not exists reports (event_id text not null, kind text not null, 
 create table if not exists runs (id integer primary key, source text not null, kind text not null, at text not null, count integer, ok integer not null, note text);
 create index if not exists runs_source on runs (source, at);
 
--- A profile is what a browser's cookie points at. Its short code links another device to the same profile.
-create table if not exists profiles (id text primary key, code text unique not null, created_at text not null);
+-- A profile is what a browser's cookie points at. Its short code links another device to the same profile; feed is the
+-- address of its calendar, which may be handed around and so must not be that code.
+create table if not exists profiles (id text primary key, code text unique not null, created_at text not null, feed text);
 -- Saved events, stored by listing group so they survive event ids changing after a merge.
 create table if not exists favorites (profile text, gkey text, event_id text, title text, added_at text not null, primary key (profile, gkey));
 
@@ -143,6 +158,10 @@ create table if not exists geocodes (key text primary key, lat real, lon real, f
 
 create table if not exists artist_genres (slug text primary key, sub text, source text not null, at text not null);
 `
+
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' // no 0/O, 1/I/L
+export const newCode = () => Array.from(randomBytes(8), b => ALPHABET[b % ALPHABET.length]).join('')
+export const newFeed = () => randomBytes(18).toString('base64url')
 
 let handle: DatabaseSync | undefined
 
@@ -159,6 +178,17 @@ export function db(): DatabaseSync {
   const listingColumns = (handle.prepare(`select name from pragma_table_info('listings')`).all() as { name: string }[]).map(c => c.name)
   for (const [name, type] of [['district', 'text'], ['description', 'text'], ['suspect', 'integer not null default 0'], ['series_price', 'integer not null default 0'], ['session', 'text'], ['address', 'text']] as const)
     if (!listingColumns.includes(name)) handle.exec(`alter table listings add column ${name} ${type}`)
+  const stateColumns = handle.prepare(`select name from pragma_table_info('event_state')`).all() as { name: string }[]
+  if (!stateColumns.some(c => c.name === 'changed_at')) handle.exec('alter table event_state add column changed_at text')
+  const profileColumns = handle.prepare(`select name from pragma_table_info('profiles')`).all() as { name: string }[]
+  if (!profileColumns.some(c => c.name === 'feed')) {
+    // Calendars used to be addressed by the link code, so every code handed out until now is replaced as well.
+    handle.exec('begin; alter table profiles add column feed text')
+    const renew = handle.prepare('update profiles set code = ?, feed = ? where id = ?')
+    for (const { id } of handle.prepare('select id from profiles').all() as { id: string }[]) renew.run(newCode(), newFeed(), id)
+    handle.exec('commit')
+  }
+  handle.exec('create unique index if not exists profiles_feed on profiles (feed)')
   // Rows stored before the flag existed: Biletinial's catalogue price and Mobilet's price list cover every date.
   if (!listingColumns.includes('series_price')) {
     handle.exec(`update listings set series_price = 1 where price_min is not null and ((source = 'biletinial' and detailed = 0)

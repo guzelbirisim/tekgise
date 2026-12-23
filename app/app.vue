@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import display from '@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-standard-normal.woff2?url'
+import body from '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2?url'
+
+useHead({ link: [display, body].map(href => ({ rel: 'preload', as: 'font', type: 'font/woff2', href, crossorigin: '' })) })
+
 const { data: meta } = await useFetch<{ refreshedAt: string | null, builtAt: string | null }>('/api/meta', { pick: ['refreshedAt', 'builtAt'] })
 const updated = computed(() => {
   const at = meta.value?.refreshedAt ?? meta.value?.builtAt
@@ -25,6 +30,8 @@ onMounted(() => {
     <p>tekgişe bilet satmaz. Her etkinlik, biletini satan sitenin kendi sayfasına bağlanır; fiyat ve yer durumu için o sayfa esastır.</p>
     <p class="line">
       <span v-if="updated">Son güncelleme {{ updated }}. Her sabah 05:00'te yenilenir.</span>
+      <NuxtLink to="/mekanlar">Mekanlar</NuxtLink>
+      <NuxtLink to="/sanatcilar">Sanatçılar</NuxtLink>
       <NuxtLink to="/cihazlar">Cihazlar</NuxtLink>
       <NuxtLink to="/durum">Durum</NuxtLink>
       <NuxtLink to="/duzeltmeler">Düzeltmeler</NuxtLink>

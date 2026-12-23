@@ -4,7 +4,7 @@ import { mergeEvents, setCategory, splitSeller } from '../../../../core/admin.ts
 export default defineEventHandler(async (event) => {
   requireAdmin(event)
   const id = getRouterParam(event, 'id')!
-  const body = await readBody<{ action: 'split' | 'merge' | 'category', source?: string, other?: string, cat?: string, sub?: string | null }>(event)
+  const body = await bodyOf(event)
   if (body.action === 'split' && body.source) {
     const result = splitSeller(id, body.source)
     if (!result) throw createError({ statusCode: 400, message: 'Bu satıcı bu etkinlikten ayrılamıyor' })

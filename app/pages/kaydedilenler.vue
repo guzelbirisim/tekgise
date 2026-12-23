@@ -12,12 +12,12 @@ const ready = ref(false)
 // The saved list belongs to this browser's profile, so the page fills in on the client.
 watch([favorites.ids, favorites.loaded], async ([ids, loaded]) => {
   if (!loaded) return
-  events.value = ids.length ? (await $fetch<{ items: CardEvent[] }>('/api/events', { query: { ids: ids.join(','), surekli: 'hepsi' } })).items : []
+  events.value = ids.length ? await $fetch<CardEvent[]>('/api/favorites/events') : []
   changes.value = ids.length ? await $fetch<Change[]>('/api/favorites/changes') : []
   ready.value = true
 }, { immediate: true })
 
-const feed = computed(() => (me.me.value && import.meta.client ? `${location.origin}/takvim/kaydedilenler/${me.me.value.code}.ics` : ''))
+const feed = computed(() => (me.me.value && import.meta.client ? `${location.origin}/takvim/kaydedilenler/${me.me.value.feed}.ics` : ''))
 const copied = ref(false)
 async function copyFeed() {
   await navigator.clipboard.writeText(feed.value)

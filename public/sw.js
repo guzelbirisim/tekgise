@@ -2,7 +2,7 @@
 // tapped, and keeps the pages and data you have already seen so the app still opens without a connection.
 
 const VERSION = 'v2'
-const STATIC = `static-${VERSION}` // build files and fonts: their addresses change when their content does
+const STATIC = `static-${VERSION}` // build files, fonts among them: their addresses change when their content does
 const PAGES = `pages-${VERSION}` // pages and API answers, always fetched fresh and kept only as a fallback
 const PAGE_LIMIT = 120
 const STATIC_LIMIT = 400 // old builds' files pile up otherwise
@@ -28,7 +28,6 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return
   const url = new URL(request.url)
 
-  if (url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com') return event.respondWith(cacheFirst(request, STATIC))
   if (url.origin !== self.location.origin) return
   // Calendar files and the notification key are never worth showing stale.
   if (url.pathname.startsWith('/takvim/') || url.pathname.startsWith('/api/push')) return

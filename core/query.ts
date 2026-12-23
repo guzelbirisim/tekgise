@@ -1,6 +1,8 @@
 // Read side: everything the site asks the database.
+import { current } from './addresses.ts'
 import { CATEGORIES } from './categories.ts'
 import { db, LIST_PRICE_SOURCES } from './db.ts'
+import { eventPath } from './paths.ts'
 import { priceHistory } from './prices.ts'
 import { editDistance, fold, nowLocal } from './text.ts'
 
@@ -61,7 +63,7 @@ function clauses(p: SearchParams): Clause[] {
   if (p.ongoing === 'only') out.push({ key: 'ongoing', sql: 'e.ongoing = 1', args: [] })
   else if (p.ongoing !== 'all' && !specific) out.push({ key: 'ongoing', sql: 'e.ongoing = 0', args: [] })
   if (!p.showSoldOut) out.push({ key: 'sold', sql: 'e.sold_out = 0', args: [] })
-  for (const word of fold(p.q).split(' ').filter(Boolean)) {
+  for (const word of wordsOf(p.q)) {
     // The trigram index needs three characters; shorter words fall back to a scan.
     if (word.length >= 3) out.push({ key: 'q', sql: 'e.id in (select id from events_fts where text match ?)', args: [`"${word}"`] })
     else out.push({ key: 'q', sql: `e.id in (select id from events_fts where text like ?)`, args: [`%${word}%`] })
@@ -69,15 +71,17 @@ function clauses(p: SearchParams): Clause[] {
   return out
 }
 
-const csv = (v: unknown) => String(v ?? '').split(',').map(s => s.trim()).filter(Boolean)
+const csv = (v: unknown) => String(v ?? '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 200)
+/** The words of a search. Nobody types more than a dozen, and each one costs a look through the index. */
+const wordsOf = (q?: string) => fold(q?.slice(0, 200)).split(' ').filter(Boolean).slice(0, 12)
 
 /** The site's URL query (Turkish keys) as search parameters. Used by the API and by stored alerts. */
 export function paramsFromQuery(q: Record<string, unknown>): SearchParams {
   return {
-    q: q.q ? String(q.q) : undefined,
+    q: q.q ? String(q.q).slice(0, 200) : undefined,
     cities: csv(q.sehir), cats: csv(q.kategori), subs: csv(q.tur), sellers: csv(q.satici), ids: csv(q.ids),
     artist: q.sanatci ? String(q.sanatci) : undefined,
-    venue: q.mekan ? String(q.mekan) : undefined,
+    venue: q.mekan ? current('venue', String(q.mekan)) : undefined,
     from: q.bas ? String(q.bas) : undefined,
     to: q.bit ? String(q.bit) : undefined,
     priceMax: q.fiyat ? Number(q.fiyat) : undefined,
@@ -88,7 +92,7 @@ export function paramsFromQuery(q: Record<string, unknown>): SearchParams {
     saving: q.ucuz === '1',
     showSoldOut: q.tukenen === '1' || !!q.ids,
     sort: q.sirala === 'fiyat' ? 'price' : q.sirala === 'yeni' ? 'new' : 'date',
-    page: Number(q.sayfa) || 1,
+    page: Math.min(Math.max(Math.floor(Number(q.sayfa)) || 1, 1), 10_000),
   }
 }
 
@@ -100,7 +104,7 @@ function vocabulary() {
   const d = db()
   const builtAt = (d.prepare(`select value from meta where key = 'built_at'`).get() as any)?.value ?? ''
   if (termCache?.builtAt !== builtAt) termCache = { builtAt, terms: d.prepare('select term, n from terms').all() as { term: string, n: number }[] }
-  return termCache.terms
+  return termCache!.terms
 }
 
 /** The closest known word to a misspelt one: "sezn" → "sezen". Null when nothing is near enough. */
@@ -138,6 +142,9 @@ export function searchEvents(p: SearchParams): ReturnType<typeof runSearch> & { 
   return corrected ? { ...runSearch({ ...p, q: corrected }), corrected } : result
 }
 
+/** These events in date order, sold out or not, all at once. */
+export const eventsById = (ids: string[]) => (ids.length ? runSearch({ ids, ongoing: 'all', showSoldOut: true, size: ids.length, facets: false }).items : [])
+
 function runSearch(p: SearchParams) {
   const d = db()
   const today = nowLocal().slice(0, 10)
@@ -171,7 +178,7 @@ function runSearch(p: SearchParams) {
     : p.sort === 'popular' ? `length(e.sellers) desc, e.image is null, ${next}`
     : p.sort === 'saving' ? `e.saving desc, ${next}`
     : `${next}, e.title`
-  const size = Math.min(p.size ?? 60, 120)
+  const size = p.size ?? 60
   // An event whose first session has already passed since the last build shows its next one instead.
   const nextStart = bounded ? 's.next_start' : `case when e.first_start >= ? then e.first_start else coalesce((select min(l.starts_at) from listings l where l.event_id = e.id and l.starts_at >= ?), e.first_start) end`
   const items = d.prepare(`select e.id, e.title, e.cat, e.sub, e.city, e.side, e.venue, e.image, e.sessions, e.price_min as priceMin, e.sellers, e.sold_out as soldOut, e.first_seen as firstSeen, e.saving, e.ongoing, e.district,
@@ -201,8 +208,9 @@ function runSearch(p: SearchParams) {
   }
 }
 
-export function getEvent(id: string) {
+export function getEvent(address: string) {
   const d = db()
+  const id = current('event', address)
   const event = d.prepare(`select id, title, cat, sub, city, side, venue, venue_slug as venueSlug, lat, lon, image, sessions, price_min as priceMin, price_max as priceMax, sellers, sold_out as soldOut, district, ongoing, saving, description, description_source as descriptionSource, first_start as firstStart from events where id = ?`).get(id) as any
   if (!event) return null
   const artists = d.prepare('select a.slug, a.name, a.events from event_artists ea join artists a on a.slug = ea.slug where ea.event_id = ? order by a.events desc limit 12').all(id)
@@ -230,25 +238,35 @@ function similarTo(event: { id: string, title: string, cat: string, sub: string 
   return rows.filter(r => { const t = fold(r.title); return !seen.has(t) && seen.add(t) }).slice(0, 8)
 }
 
-/** Every page worth finding from a search engine; a sitemap may hold 50,000. */
-export function sitemapPaths(): string[] {
+/** Every page worth finding from a search engine, with the day its tickets last changed; a sitemap may hold 50,000. */
+export function sitemapPages(): { path: string, changed?: string }[] {
   const d = db()
-  const all = (sql: string) => (d.prepare(sql).all() as { v: string }[]).map(r => r.v)
-  return ['/',
-    ...all('select city as v from events where city is not null group by city having count(*) >= 10 order by count(*) desc').map(c => `/?sehir=${encodeURIComponent(c)}`),
-    // One category, in the whole country and in each city that has some of it: "Ankara konserleri". Spelled as in app/utils/landing.ts.
-    ...all("select cat as v from events where cat != 'diger' and ongoing = 0 group by cat having count(*) >= 10 order by count(*) desc").map(c => `/?kategori=${c}`),
-    ...(d.prepare("select city, cat from events where city is not null and cat != 'diger' and ongoing = 0 group by city, cat having count(*) >= 5 order by count(*) desc").all() as { city: string, cat: string }[])
-      .map(r => `/?sehir=${encodeURIComponent(r.city)}&kategori=${r.cat}`),
-    ...all('select id as v from events order by first_start').map(id => `/e/${id}`),
-    ...all('select slug as v from venues order by events desc').map(s => `/mekan/${s}`),
-    ...all('select slug as v from artists order by events desc').map(s => `/sanatci/${s}`),
+  const all = <T>(sql: string) => d.prepare(sql).all() as T[]
+  const names = (sql: string) => all<{ v: string }>(sql).map(r => r.v)
+  const changed = 'coalesce(s.changed_at, e.first_seen)'
+  return [
+    ...['/', '/?zaman=bugun', '/?zaman=hafta-sonu', '/mekanlar', '/sanatcilar',
+      ...names('select city as v from events where city is not null group by city having count(*) >= 10 order by count(*) desc').map(c => `/?sehir=${encodeURIComponent(c)}`),
+      // Cities where something is on every day.
+      ...names('select city as v from events where city is not null group by city having count(*) >= 100 order by count(*) desc').flatMap(c => ['bugun', 'hafta-sonu'].map(w => `/?sehir=${encodeURIComponent(c)}&zaman=${w}`)),
+      // One category, in the whole country and in each city that has some of it: "Ankara konserleri". Spelled as in app/utils/landing.ts.
+      ...names("select cat as v from events where cat != 'diger' and ongoing = 0 group by cat having count(*) >= 10 order by count(*) desc").map(c => `/?kategori=${c}`),
+      ...all<{ city: string, cat: string }>("select city, cat from events where city is not null and cat != 'diger' and ongoing = 0 group by city, cat having count(*) >= 5 order by count(*) desc")
+        .map(r => `/?sehir=${encodeURIComponent(r.city)}&kategori=${r.cat}`),
+    ].map(path => ({ path })),
+    ...all<{ id: string, title: string, city: string | null, changed: string }>(`select e.id, e.title, e.city, ${changed} as changed from events e left join event_state s on s.event_id = e.id order by e.first_start`)
+      .map(e => ({ path: eventPath(e), changed: e.changed })),
+    ...all<{ slug: string, changed: string }>(`select e.venue_slug as slug, max(${changed}) as changed from events e left join event_state s on s.event_id = e.id where e.venue_slug is not null group by 1 order by count(*) desc`)
+      .map(v => ({ path: `/mekan/${v.slug}`, changed: v.changed })),
+    ...all<{ slug: string, changed: string }>(`select ea.slug, max(${changed}) as changed from event_artists ea join events e on e.id = ea.event_id left join event_state s on s.event_id = e.id group by 1 order by count(*) desc`)
+      .map(a => ({ path: `/sanatci/${a.slug}`, changed: a.changed })),
+    ...names(`select distinct pa.slug as v from past_artists pa join past_events p on p.id = pa.event_id where p.cat in (${ACTS}) and pa.slug not in (select slug from artists)`).map(s => ({ path: `/sanatci/${s}` })),
   ].slice(0, 50_000)
 }
 
 export function suggest(q: string) {
   const d = db()
-  const words = fold(q).split(' ').filter(Boolean)
+  const words = wordsOf(q)
   if (!words.length) return { events: [], venues: [], artists: [] }
   const match = words.map(() => 'text like ?').join(' and ')
   const args = words.map(w => `%${w}%`)
@@ -268,18 +286,59 @@ export function getMeta() {
   return { categories: CATEGORIES, sellers: SELLER_LABELS, cities, stats, builtAt: value('built_at'), refreshedAt: value('refreshed_at') }
 }
 
-export function getArtist(slug: string) {
+// Kinds of event where a performer is an act with a following. Others name theatres and organisers in that field, whose pages may go.
+const ACTS = "'konser', 'standup', 'opera-dans', 'parti', 'festival'"
+
+interface PastEvent { title: string, city: string | null, venue: string | null, startsAt: string }
+
+/** What there is to say about the events matching `where`: the next one, the cheapest ticket, the cities and the sellers. */
+function outlook(where: string, slug: string) {
   const d = db()
-  const artist = d.prepare('select slug, name, image, events from artists where slug = ?').get(slug) as any
-  if (!artist) return null
-  const cities = d.prepare('select e.city as value, count(*) as count from events e join event_artists ea on ea.event_id = e.id where ea.slug = ? and e.city is not null group by 1 order by 2 desc').all(slug)
-  return { artist, cities }
+  const today = `${nowLocal().slice(0, 10)}T00:00`
+  const next = d.prepare(`select e.id, e.title, e.city, e.venue, e.cat, e.sub, min(l.starts_at) as startsAt from events e join listings l on l.event_id = e.id and l.starts_at >= ? where ${where} group by e.id order by startsAt limit 1`)
+    .get(today, slug) as { id: string, title: string, city: string | null, venue: string | null, cat: string, sub: string | null, startsAt: string } | undefined
+  const { price } = d.prepare(`select min(e.price_min) as price from events e where e.sold_out = 0 and ${where}`).get(slug) as { price: number | null }
+  const sellers = [...new Set((d.prepare(`select distinct e.sellers from events e where ${where}`).all(slug) as { sellers: string }[]).flatMap(r => r.sellers.split(',')))].filter(Boolean)
+  return { next: next ?? null, price, sellers }
 }
 
-export function getVenue(slug: string) {
-  const venue = db().prepare('select slug, name, city, lat, lon, events from venues where slug = ?').get(slug) as any
-  return venue ? { venue } : null
+export function getArtist(slug: string) {
+  const d = db()
+  const past = d.prepare(`select p.title, p.city, p.venue, p.starts_at as startsAt, p.image, pa.name from past_artists pa join past_events p on p.id = pa.event_id
+    where pa.slug = ? and p.cat in (${ACTS}) and p.starts_at < ? order by p.starts_at desc limit 30`).all(slug, nowLocal().slice(0, 10)) as unknown as (PastEvent & { image: string | null, name: string })[]
+  const artist = (d.prepare('select slug, name, image, events from artists where slug = ?').get(slug)
+    ?? (past[0] && { slug, name: past[0].name, image: past.find(p => p.image)?.image ?? null, events: 0 })) as { slug: string, name: string, image: string | null, events: number } | undefined
+  if (!artist) return null
+  const cities = d.prepare('select e.city as value, count(*) as count from events e join event_artists ea on ea.event_id = e.id where ea.slug = ? and e.city is not null group by 1 order by 2 desc').all(slug) as { value: string, count: number }[]
+  const facts = outlook('e.id in (select event_id from event_artists where slug = ?)', slug)
+  const similar = facts.next?.sub
+    ? d.prepare(`select a.slug, a.name from artists a where a.slug != ? and a.slug in (select ea.slug from event_artists ea join events e on e.id = ea.event_id where e.cat = ? and e.sub = ?) order by a.events desc, a.slug limit 12`).all(slug, facts.next.cat, facts.next.sub) as { slug: string, name: string }[]
+    : []
+  return { artist, cities, similar, past: past.map(({ title, city, venue, startsAt }) => ({ title, city, venue, startsAt })), ...facts }
 }
+
+export function getVenue(address: string) {
+  const d = db()
+  const slug = current('venue', address)
+  const past = d.prepare('select title, city, venue, starts_at as startsAt from past_events where venue_slug = ? and starts_at < ? order by starts_at desc limit 30').all(slug, nowLocal().slice(0, 10)) as unknown as PastEvent[]
+  const venue = (d.prepare('select slug, name, city, lat, lon, events from venues where slug = ?').get(slug)
+    ?? (past[0] && { slug, name: past[0].venue, city: past[0].city, lat: null, lon: null, events: 0 })) as { slug: string, name: string, city: string | null, lat: number | null, lon: number | null, events: number } | undefined
+  return venue ? { venue, past, ...outlook('e.venue_slug = ?', slug) } : null
+}
+
+/** The venues and acts with the most on in a city and/or category, for the links under a list. */
+export function popular(city: string | null, cat: string | null) {
+  const d = db()
+  const where = 'e.ongoing = 0 and (?1 is null or e.city = ?1) and (?2 is null or e.cat = ?2)'
+  return {
+    venues: d.prepare(`select v.slug, v.name from events e join venues v on v.slug = e.venue_slug where ${where} group by v.slug having count(*) >= 2 order by count(*) desc, v.slug limit 24`).all(city, cat) as { slug: string, name: string }[],
+    artists: d.prepare(`select a.slug, a.name from events e join event_artists ea on ea.event_id = e.id join artists a on a.slug = ea.slug where ${where} and e.cat in (${ACTS}) group by a.slug order by count(*) desc, a.events desc, a.slug limit 24`).all(city, cat) as { slug: string, name: string }[],
+  }
+}
+
+/** Every venue with something on, by city; every artist, by name. */
+export const allVenues = () => db().prepare("select slug, name, coalesce(city, 'Diğer') as city, events from venues order by name").all() as { slug: string, name: string, city: string, events: number }[]
+export const allArtists = () => db().prepare('select slug, name, events from artists order by name').all() as { slug: string, name: string, events: number }[]
 
 // --- Alerts ----------------------------------------------------------------------------------
 
@@ -288,17 +347,23 @@ const ALERT_KEYS = ['q', 'sehir', 'kategori', 'tur', 'satici', 'fiyat', 'coklu',
 /** Keep only the filters an alert can watch; dates and sorting are dropped. */
 export function alertQuery(q: Record<string, unknown>): Record<string, string> {
   const out: Record<string, string> = {}
-  for (const k of ALERT_KEYS) if (q[k] != null && q[k] !== '') out[k] = String(q[k])
+  for (const k of ALERT_KEYS) if (q[k] != null && String(q[k]).trim()) out[k] = String(q[k])
   return out
 }
 
-export function createAlert(device: string, label: string, query: Record<string, unknown>, link: string) {
+const MOST_ALERTS = 50
+
+/** Every alert is searched again after each refresh, so a profile can keep only so many, each with a filter it can match. */
+export function createAlert(device: string, label: string, query: Record<string, unknown>, link: string): { id: number, existed: boolean } | 'invalid' | 'full' {
   const d = db()
-  const clean = JSON.stringify(alertQuery(query))
+  const wanted = alertQuery(query)
+  const clean = JSON.stringify(wanted)
+  if (!Object.keys(wanted).length || clean.length > 2000) return 'invalid'
   const existing = d.prepare('select id from alerts where device = ? and query = ?').get(device, clean) as { id: number } | undefined
   if (existing) return { id: existing.id, existed: true }
+  if ((d.prepare('select count(*) as n from alerts where device = ?').get(device) as { n: number }).n >= MOST_ALERTS) return 'full'
   const now = new Date().toISOString()
-  const r = d.prepare('insert into alerts (device, label, query, link, created_at, seen_at) values (?, ?, ?, ?, ?, ?)').run(device, label.slice(0, 120), clean, link.slice(0, 500), now, now)
+  const r = d.prepare('insert into alerts (device, label, query, link, created_at, seen_at) values (?, ?, ?, ?, ?, ?)').run(device, label.slice(0, 120), clean, /^\/(?!\/)/.test(link) ? link.slice(0, 500) : '/', now, now)
   return { id: Number(r.lastInsertRowid), existed: false }
 }
 

@@ -18,7 +18,9 @@ pnpm test
 
 While running, the site refreshes itself daily at 05:00. `pnpm ingest all` does the same by hand. Bubilet limits requests, so its events are read all day at the fastest pace it accepts (`core/trickle.ts`).
 
-Data lives in `data/tekgise.db` (SQLite). It holds alerts, saved events and corrections, so back it up.
+Data lives in `data/tekgise.db` (SQLite). It holds alerts, saved events, corrections, page addresses and past events, so back it up.
+
+Event and venue addresses stay the same from one rebuild to the next, and given-up ones redirect (`core/addresses.ts`). Large posters are shrunk on first use and kept in the system's temporary folder (`core/posters.ts`); Bubilet and Passo shrink their own.
 
 ## Configuration
 

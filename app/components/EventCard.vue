@@ -5,7 +5,7 @@ export interface CardEvent {
   saving?: number | null, ongoing?: number
 }
 
-const props = defineProps<{ event: CardEvent, showDay?: boolean, hideCity?: boolean }>()
+const props = defineProps<{ event: CardEvent, showDay?: boolean, hideCity?: boolean, eager?: boolean }>()
 const favorites = useFavorites()
 
 const sellers = computed(() => props.event.sellers.split(',').filter(Boolean))
@@ -16,8 +16,8 @@ const saved = computed(() => favorites.has(props.event.id))
 
 <template>
   <article class="card" :class="{ sold: event.soldOut }">
-    <NuxtLink :to="`/e/${event.id}`" class="link" :aria-label="event.title">
-      <Poster :src="event.image" :cat="event.cat" :alt="event.title">
+    <NuxtLink :to="eventPath(event)" class="link" :aria-label="event.title">
+      <Poster :src="event.image" :cat="event.cat" :alt="event.title" :eager="eager">
         <span class="when tabular">
           <template v-if="showDay">{{ dayNumber(event.nextStart) }} {{ monthShort(event.nextStart) }}</template>
           <template v-else>{{ timeOf(event.nextStart) }}</template>

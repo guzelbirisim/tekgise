@@ -1,7 +1,7 @@
 export default defineNuxtConfig({
   compatibilityDate: '2026-01-01',
   modules: ['@nuxt/icon'],
-  css: ['~/assets/main.css'],
+  css: ['@fontsource-variable/bricolage-grotesque/standard.css', '@fontsource-variable/instrument-sans/wght.css', '~/assets/main.css'],
   devtools: { enabled: false },
   icon: { serverBundle: 'local', clientBundle: { scan: true } },
   runtimeConfig: { public: { siteUrl: 'https://tekgise.guzelbirisim.com' } },
@@ -25,14 +25,22 @@ export default defineNuxtConfig({
         { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
         { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
         { rel: 'manifest', href: '/site.webmanifest' },
-        { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-        { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
-        { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Instrument+Sans:wght@400..700&display=swap' },
       ],
     },
   },
   // The daily refresh runs inside the server at 05:00 (server time), so it only happens while the site is up.
   // Sellers that limit requests are read all day, as fast as they allow (core/trickle.ts); the task looks every minute whether there is work.
-  nitro: { experimental: { tasks: true }, scheduledTasks: { '0 5 * * *': ['refresh'], '* * * * *': ['trickle', 'geocode'] } },
+  nitro: {
+    // Other sites may not show these pages inside theirs, and browsers come back over HTTPS only.
+    routeRules: { '/**': { headers: {
+      'content-security-policy': "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'",
+      'x-frame-options': 'SAMEORIGIN',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer',
+      'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+      'strict-transport-security': 'max-age=15552000',
+    } } },
+    experimental: { tasks: true }, scheduledTasks: { '0 5 * * *': ['refresh'], '* * * * *': ['trickle', 'geocode'] },
+  },
   typescript: { tsConfig: { compilerOptions: { allowImportingTsExtensions: true } } },
 })

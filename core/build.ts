@@ -1,5 +1,6 @@
 // Turns raw listings into merged events: the same show at the same venue, whoever sells it.
 import { createHash } from 'node:crypto'
+import { settle } from './addresses.ts'
 import { CATEGORY_BY_ID, fromSeller, fromTitle, genreFromTitle, notAConcert } from './categories.ts'
 import type { Placed } from './categories.ts'
 import { db, LIST_PRICE_SOURCES, tx } from './db.ts'
@@ -9,7 +10,7 @@ import { fixCoords, settlePlace } from './places.ts'
 import { cityOf, cleanTitle, districtOf, fold, istanbulSide, km, namedDistrict, NOT_AN_EVENT, nowLocal, slugify, tidy, titleTokens, venueTokens } from './text.ts'
 
 interface Row {
-  id: number, source: string, event_key: string, title: string, starts_at: string, venue: string, city: string | null
+  id: number, event_id: string | null, source: string, event_key: string, title: string, starts_at: string, venue: string, city: string | null
   lat: number | null, lon: number | null, price_min: number | null, price_max: number | null, sold_out: number
   src_cat: string | null, performers: string, image: string | null, district: string | null, description: string | null, series_price: number
   tok: string[], vtok: string[], acronyms: string[], minutes: number, group: number, cat: string | null, suspect: boolean
@@ -25,7 +26,9 @@ const MAX_KM_APART = 1.2
 // "Performers" that are placeholders or organisers rather than an act.
 const NOT_AN_ARTIST = /^(sanatci|sanatcilar|cesitli|muhtelif|various|bubilet|biletix|passo|tba|surpriz)\b|\b(etkinlikleri|konserleri|organizasyon|organizasyonu|produksiyon|production|productions|yapim|events|entertainment|ajans)$/
 // Theatre companies, halls, museums, tour operators and season names that sellers put in the performer field.
-const A_PLACE_OR_COMPANY = /\b(tiyatro\w*|sahne\w*|muze\w*|turlari|salonu|festivali|oyunlari|kulubu|akademi\w*|atolye\w*|merkezi|etkinlikleri|organizasyon\w*|sezon|20\d\d)\b/
+const A_PLACE_OR_COMPANY = /\b(fest|gecesi|belediyesi)$|\b(workshop\w*|academy|coffee|cafe theat(er|re)|kultur sanat|tiyatro\w*|sahne\w*|muze\w*|turlari|salonu|festivali|oyunlari|kulubu|akademi\w*|atolye\w*|merkezi|etkinlikleri|organizasyon\w*|sezon|20\d\d)\b/
+/** "Ayna Türkiye Turnesi", "Tansu Biçer Etkinlik": the act, then what the seller adds to it. */
+const TOUR = /\s+(((türkiye|avrupa|dünya|veda)\s+)?turne(si|['’]?de)?|etkinlik)$/i
 // Categories where an event's title is usually just the act's name.
 const TITLE_IS_ARTIST = new Set(['konser', 'standup', 'parti', 'festival'])
 // One act cannot be on two stages at once, so for these a matching name and hour is enough even when sellers disagree on the hall.
@@ -35,6 +38,7 @@ const SUSPECT_RATIO = 0.35
 
 /** Identifies one seller's event at one venue. Hand corrections are stored against these keys. */
 export const groupKey = (r: { source: string, event_key: string, city: string | null, venue: string }) => `${r.source}|${r.event_key}|${r.city ?? ''}|${fold(r.venue)}`
+const idOf = (key: string) => createHash('sha1').update(key).digest('hex').slice(0, 10)
 export const titleKey = (title: string) => titleTokens(title).join(' ') || fold(title)
 
 /** The initials a hall may be known by: "House Of Performance" is HOP. */
@@ -212,7 +216,7 @@ export function build({ record = true } = {}) {
 
   // Dates decades away are typos ("2206-11-09").
   const horizon = `${Number(today.slice(0, 4)) + 3}${today.slice(4)}`
-  const rows = (d.prepare('select id, source, event_key, title, starts_at, venue, city, lat, lon, price_min, price_max, sold_out, src_cat, performers, image, district, description, series_price from listings').all() as unknown as Row[])
+  const rows = (d.prepare('select id, event_id, source, event_key, title, starts_at, venue, city, lat, lon, price_min, price_max, sold_out, src_cat, performers, image, district, description, series_price from listings').all() as unknown as Row[])
     .filter((r) => {
       if (NOT_AN_EVENT.test(fold(r.title)) || r.starts_at > horizon) return false
       // Rows stored before the repairs in db.ts get them here too.
@@ -315,17 +319,20 @@ export function build({ record = true } = {}) {
   const catOverrides = new Map((d.prepare('select title_key, cat, sub from cat_overrides').all() as { title_key: string, cat: string, sub: string | null }[]).map(o => [o.title_key, o]))
   interface Built { id: string, title: string, placed: Placed, rows: Row[], artistKey: string | null, performers: string[], artists: string[], venueSlug: string | null, saving: number, keys: string[] }
   const built: Built[] = []
-  for (const list of members.values()) {
-    const keys = [...new Set(list.map(r => groupKeys[r.group]!))].sort()
-    const id = createHash('sha1').update(keys[0]!).digest('hex').slice(0, 10)
+  const merged = [...members.values()].map(list => ({ list, keys: [...new Set(list.map(r => groupKeys[r.group]!))].sort() }))
+  // An event's id used to be made from whichever of its keys came first, so any of them may be an old address of it.
+  const eventIds = settle('event', merged.map(({ list, keys }) => ({ keys, held: list.flatMap(r => r.event_id ?? []), former: keys.map(idOf), fresh: n => idOf(n ? `${keys[0]}#${n}` : keys[0]!) })))
+  for (const [i, { list, keys }] of merged.entries()) {
+    const id = eventIds.ids[i]!
     const titleRow = [...list].sort((a, b) => TITLE_ORDER.indexOf(a.source) - TITLE_ORDER.indexOf(b.source) || a.title.length - b.title.length)[0]!
     const title = cleanTitle(titleRow.title)
     const picked = catOverrides.get(titleKey(title))
     const placed = picked ? { cat: picked.cat, sub: picked.sub } : place(list, title)
     const halls = new Set(list.map(r => fold(r.venue)))
     // "Osman Alınca, Samed Behrengi" is two performers; "Ahmet Aslan Solo Konser" is Ahmet Aslan.
-    const performers = [...new Map(list.flatMap(r => JSON.parse(r.performers || '[]') as string[]).flatMap(p => p.split(/\s*,\s*/))
-      .map(p => cleanTitle(p).replace(/\s+((solo|halk|akustik)\s+)?konser(i)?$/i, ''))
+    // At a workshop the performer field holds whoever organises it.
+    const performers = placed.cat === 'atolye' ? [] : [...new Map(list.flatMap(r => JSON.parse(r.performers || '[]') as string[]).flatMap(p => p.split(/\s*,\s*/))
+      .map(p => cleanTitle(p).replace(/\s+((solo|halk|akustik)\s+)?konser(i)?$/i, '').replace(TOUR, ''))
       .filter(p => p.length > 1 && p.length <= 60 && !NOT_AN_ARTIST.test(fold(p)) && !A_PLACE_OR_COMPANY.test(fold(p)) && !halls.has(fold(p)))
       // Some sellers put the event's own name, or a whole billing line, in the performer field. A short title is often
       // the act itself ("Duman"), but only for concerts and the like: a play's name is not a performer.
@@ -362,7 +369,7 @@ export function build({ record = true } = {}) {
 
   // Venues: sellers spell the same hall differently, so halls a few steps apart are one when their names are related.
   // Distance alone is not enough: Kadıköy has several clubs in one street.
-  interface Venue { slug: string, names: string[], city: string | null, lat: number | null, lon: number | null, events: number }
+  interface Venue { slug: string, keys: Set<string>, names: string[], city: string | null, lat: number | null, lon: number | null, events: number }
   const venues: Venue[] = []
   const venueByKey = new Map<string, Venue>()
   const venuesByCity = new Map<string, Venue[]>()
@@ -379,16 +386,29 @@ export function build({ record = true } = {}) {
       let slug = slugify(`${name} ${city ?? ''}`)
       while (venueSlugs.has(slug)) slug += '-2'
       venueSlugs.add(slug)
-      venue = { slug, names: [], city, lat: geo?.lat ?? null, lon: geo?.lon ?? null, events: 0 }
+      venue = { slug, keys: new Set(), names: [], city, lat: geo?.lat ?? null, lon: geo?.lon ?? null, events: 0 }
       venues.push(venue)
       venuesByCity.set(city ?? '', [...(venuesByCity.get(city ?? '') ?? []), venue])
     }
     venueByKey.set(key, venue)
+    venue.keys.add(key)
     if (venue.lat == null && geo) { venue.lat = geo.lat; venue.lon = geo.lon }
     venue.names.push(name)
     venue.events++
     b.venueSlug = venue.slug
   }
+
+  // A hall its seller renamed keeps its address; an event that moved to another hall does not bring the old hall's along.
+  const hallBefore = new Map((d.prepare('select e.id, v.slug, v.name from events e join venues v on v.slug = e.venue_slug').all() as { id: string, slug: string, name: string }[]).map(h => [h.id, h]))
+  const held = new Map<string, string[]>()
+  for (const b of built) {
+    const was = hallBefore.get(b.id)
+    if (b.venueSlug && was && b.rows.some(r => relatedNames(r.venue, was.name))) held.set(b.venueSlug, [...(held.get(b.venueSlug) ?? []), was.slug])
+  }
+  const venueIds = settle('venue', venues.map(v => ({ keys: [...v.keys], held: held.get(v.slug) ?? [], former: [...new Set(v.names)].map(n => slugify(`${n} ${v.city ?? ''}`)).filter(Boolean), fresh: n => (n ? `${v.slug}-${n + 1}` : v.slug) })))
+  const settled = new Map(venues.map((v, i) => [v.slug, venueIds.ids[i]!]))
+  for (const v of venues) v.slug = settled.get(v.slug)!
+  for (const b of built) if (b.venueSlug) b.venueSlug = settled.get(b.venueSlug)!
 
   // Halls no seller located, as looked up in OpenStreetMap.
   const looked = new Map((d.prepare('select key, lat, lon from geocodes where lat is not null').all() as { key: string, lat: number, lon: number }[]).map(g => [g.key, g]))
@@ -407,7 +427,7 @@ export function build({ record = true } = {}) {
     if (known) b.placed.sub = known
   }
 
-  const previous = new Map((d.prepare('select event_id, price_min, sold_out, sellers from event_state').all() as any[]).map(s => [s.event_id as string, s]))
+  const previous = new Map((d.prepare('select event_id, title, price_min, sold_out, sellers, changed_at from event_state').all() as any[]).map(s => [s.event_id as string, s]))
   const nowIso = new Date().toISOString()
   const termCounts = new Map<string, number>()
   let changes = 0
@@ -433,12 +453,26 @@ export function build({ record = true } = {}) {
   }
 
   tx(() => {
+    const passed = nowLocal()
+    d.prepare(`insert or replace into past_events (id, starts_at, title, cat, city, venue, venue_slug, image)
+      select id, last_start, title, cat, city, venue, venue_slug, image from events where last_start < ? and ongoing = 0`).run(passed)
+    d.prepare(`insert or replace into past_artists (event_id, slug, name) select ea.event_id, ea.slug, a.name from event_artists ea
+      join artists a on a.slug = ea.slug join events e on e.id = ea.event_id where e.last_start < ? and e.ongoing = 0`).run(passed)
+    eventIds.save()
+    venueIds.save()
+    // What was noted about an event under an address it gave up follows it.
+    for (const [old, id] of eventIds.moved) {
+      d.prepare('update event_changes set event_id = ? where event_id = ?').run(id, old)
+      d.prepare('update favorites set event_id = ? where event_id = ?').run(id, old)
+      d.prepare('update or ignore reports set event_id = ? where event_id = ?').run(id, old)
+    }
+    for (const [old, slug] of venueIds.moved) d.prepare('update past_events set venue_slug = ? where venue_slug = ?').run(slug, old)
     d.exec('delete from events; delete from events_fts; delete from artists; delete from event_artists; delete from venues; delete from terms; update listings set event_id = null, suspect = 0, session = null;')
     if (record) d.exec('delete from event_state')
     const link = d.prepare('update listings set event_id = ?, suspect = ?, session = ? where id = ?')
     const insert = d.prepare(`insert or replace into events (id, title, cat, sub, city, side, venue, lat, lon, image, first_start, last_start, sessions, price_min, price_max, sellers, sold_out, first_seen, venue_slug, district, ongoing, saving, description, description_source)
       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    const saveState = d.prepare('insert or replace into event_state (event_id, title, price_min, sold_out, sellers) values (?, ?, ?, ?, ?)')
+    const saveState = d.prepare('insert or replace into event_state (event_id, title, price_min, sold_out, sellers, changed_at) values (?, ?, ?, ?, ?, ?)')
     const logChange = d.prepare('insert into event_changes (event_id, title, kind, old, new, at) values (?, ?, ?, ?, ?, ?)')
     const artistImage = new Map<string, string>()
     const artistCount = new Map<string, number>()
@@ -485,7 +519,8 @@ export function build({ record = true } = {}) {
         const gained = sellers.split(',').filter(s => !String(was.sellers).split(',').includes(s))
         if (gained.length) note('new_seller', '', gained.join(','))
       }
-      if (record) saveState.run(b.id, b.title, priceMin, soldOut, sellers)
+      const same = was && was.title === b.title && was.price_min === priceMin && was.sold_out === soldOut && was.sellers === sellers
+      if (record) saveState.run(b.id, b.title, priceMin, soldOut, sellers, same ? was.changed_at ?? seen : was ? nowIso : seen)
 
       for (const slug of new Set(b.artists)) {
         d.prepare('insert or ignore into event_artists (event_id, slug) values (?, ?)').run(b.id, slug)

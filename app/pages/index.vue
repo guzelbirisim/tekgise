@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { gsap } from 'gsap'
 import type { CardEvent } from '~/components/EventCard.vue'
 
 interface Facet { value: string | null, count: number }
@@ -19,28 +18,14 @@ const { data, status } = useLazyAsyncData<Result>('events', () => $fetch('/api/e
 // With nothing chosen but cities, the page opens on shelves instead of one long list.
 const browsing = computed(() => {
   const s = f.state.value
-  return !s.q && !s.cats.length && !f.range.value && !f.activeCount.value && !s.side && !s.districts.length && s.sort === 'tarih' && !s.map && !s.onlyOngoing
+  return pageOf(route.query) === 1 && !s.q && !s.cats.length && !f.range.value && !f.activeCount.value && !s.side && !s.districts.length && s.sort === 'tarih' && !s.map && !s.onlyOngoing
 })
 const homeQuery = computed(() => ({ sehir: f.state.value.cities.join(',') || undefined }))
 const { data: home, status: homeStatus } = useLazyFetch<Home>('/api/home', { query: homeQuery })
 const cityQuery = computed(() => (f.state.value.cities.length ? { sehir: f.state.value.cities.join(',') } : {}))
 
-// Further pages are appended on the client; any filter change starts over.
-const extra = ref<CardEvent[]>([])
-const page = ref(1)
-const loadingMore = ref(false)
-watch(f.apiQuery, () => { extra.value = []; page.value = 1 })
-async function loadMore() {
-  loadingMore.value = true
-  try {
-    const next = await $fetch<Result>('/api/events', { query: { ...f.apiQuery.value, sayfa: page.value + 1 } })
-    extra.value.push(...next.items)
-    page.value++
-  }
-  finally { loadingMore.value = false }
-}
-
-const items = computed(() => [...(data.value?.items ?? []), ...extra.value])
+const first = computed(() => pageOf(route.query))
+const { items, last, pages, loading: loadingMore, more: loadMore } = useMorePages<CardEvent>(data, f.apiQuery, first)
 const total = computed(() => data.value?.total ?? 0)
 const facets = computed(() => data.value?.facets ?? { cities: [], cats: [], subs: [], sellers: [], sides: [], districts: [] })
 const byDate = computed(() => f.state.value.sort === 'tarih')
@@ -119,7 +104,7 @@ watch(() => data.value?.items, async () => {
   if (!import.meta.client || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
   await nextTick()
   const cards = [...(wall.value?.querySelectorAll('.card') ?? [])].slice(0, 18)
-  if (cards.length) gsap.fromTo(cards, { y: 22, opacity: 0, rotate: -1.2 }, { y: 0, opacity: 1, rotate: 0, duration: 0.5, ease: 'power3.out', stagger: 0.028, clearProps: 'all' })
+  cards.forEach((card, i) => card.animate([{ transform: 'translateY(22px) rotate(-1.2deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 500, delay: i * 28, easing: 'cubic-bezier(0.215, 0.61, 0.355, 1)', fill: 'backwards' }))
 })
 
 // The front page and those of one city and/or one category are for search engines; searches and other filters are not.
@@ -128,17 +113,18 @@ const siteUrl = useRuntimeConfig().public.siteUrl
 useSeo(() => {
   if (f.state.value.q) return { title: `${f.state.value.q} – tekgişe` }
   const l = landing.value
-  if (l && (l.city || l.cat)) {
-    const name = landingName(l.city, l.cat), path = landingPath(l.city, l.cat)
+  const nth = first.value > 1 ? `, sayfa ${first.value}` : ''
+  if (l && (l.city || l.cat || l.when)) {
+    const name = landingName(l.city, l.cat, l.when), path = landingPath(l.city, l.cat, l.when)
     return {
-      title: `${name} ve biletleri – tekgişe`,
-      description: `${name}: yaklaşan ${total.value.toLocaleString('tr-TR')} etkinliğin tarihleri, mekanları ve bilet fiyatları. Biletix, Bubilet, Passo, Biletinial ve diğer satıcılar tek yerde.`,
+      title: `${name} ve biletleri${nth} – tekgişe`,
+      description: `${name}: ${l.when ? '' : 'yaklaşan '}${total.value.toLocaleString('tr-TR')} etkinliğin tarihleri, mekanları ve bilet fiyatları. Biletix, Bubilet, Passo, Biletinial ve diğer satıcılar tek yerde.`,
       // A page with next to nothing on it only disappoints whoever finds it.
-      path, index: total.value >= 3,
-      schema: [breadcrumbs(siteUrl, l.city && l.cat ? [[landingName(l.city, null), landingPath(l.city, null)], [name, path]] : [[name, path]])],
+      path: withPage(path, first.value), index: total.value >= 3 && first.value <= pages.value,
+      schema: [breadcrumbs(siteUrl, l.city && (l.cat || l.when) ? [[landingName(l.city, null), landingPath(l.city, null)], [name, path]] : [[name, path]])],
     }
   }
-  return { title: 'tekgişe – tüm biletler tek gişede', description: "Türkiye'deki konser, tiyatro, stand-up, spor ve festival biletleri tek yerde. Biletix, Bubilet, Passo, Biletinial ve diğer satıcıların fiyatlarını karşılaştır.", path: '/', index: !!l, schema: [siteSchema(siteUrl)] }
+  return { title: `Konser, tiyatro ve etkinlik bilet fiyatları${nth} – tekgişe`, description: "Türkiye'deki konser, tiyatro, stand-up, spor ve festival biletleri tek yerde. Biletix, Bubilet, Passo, Biletinial ve diğer satıcıların fiyatlarını karşılaştır.", path: withPage('/', first.value), index: !!l && first.value <= pages.value, schema: [siteSchema(siteUrl)] }
 })
 </script>
 
@@ -198,7 +184,7 @@ useSeo(() => {
       </div>
       <div class="tools" :class="{ alone: !(active.length || anyFilter) }">
         <FollowButton compact :label="alarmLabel" :query="route.query" :link="alarmLink" />
-        <button class="chip small" :aria-pressed="f.state.value.map" @click="f.patch({ gorunum: f.state.value.map ? undefined : 'harita' })">
+        <button class="chip small" :aria-label="f.state.value.map ? 'Liste' : 'Harita'" :aria-pressed="f.state.value.map" @click="f.patch({ gorunum: f.state.value.map ? undefined : 'harita' })">
           <Icon :name="f.state.value.map ? 'ph:list-bold' : 'ph:map-trifold-bold'" /><span class="tool-label">{{ f.state.value.map ? 'Liste' : 'Harita' }}</span>
         </button>
         <div class="more">
@@ -243,28 +229,24 @@ useSeo(() => {
     <MapView v-if="f.state.value.map" :query="f.apiQuery.value" />
     <div v-else ref="wall" class="wall" :class="{ busy: status === 'pending' }">
       <template v-if="byDate">
-        <section v-for="g in days" :key="g.day" class="day-group">
+        <section v-for="(g, d) in days" :key="g.day" class="day-group">
           <h2 class="day-title">{{ dayLabel(g.day) }}<small v-if="dayLabel(g.day) !== dayLabel(g.day, false)">{{ dayLabel(g.day, false) }}</small></h2>
-          <div class="grid"><EventCard v-for="e in g.events" :key="e.id" :event="e" /></div>
+          <div class="grid"><EventCard v-for="(e, i) in g.events" :key="e.id" :event="e" :eager="!browsing && !d && i < 4" /></div>
         </section>
       </template>
-      <div v-else class="grid flat"><EventCard v-for="e in items" :key="e.id" :event="e" show-day /></div>
+      <div v-else class="grid flat"><EventCard v-for="(e, i) in items" :key="e.id" :event="e" :eager="i < 4" show-day /></div>
 
       <SkeletonGrid v-if="!items.length && status === 'pending'" heading />
 
       <div v-if="!items.length && status !== 'pending'" class="nothing">
-        <h2>Bu aramaya uyan etkinlik yok.</h2>
+        <h2>{{ first > 1 ? 'Liste burada bitiyor.' : 'Bu aramaya uyan etkinlik yok.' }}</h2>
         <p>Tarihi genişletmeyi, bir şehir daha eklemeyi ya da filtreleri kaldırmayı dene.</p>
         <button class="chip is-on" @click="f.clearAll()">Filtreleri temizle</button>
       </div>
 
-      <div v-if="page < (data?.pages ?? 1)" class="pager">
-        <button class="chip load" :disabled="loadingMore" @click="loadMore">
-          {{ loadingMore ? 'Yükleniyor…' : `Daha fazla göster (${(total - items.length).toLocaleString('tr-TR')} kaldı)` }}
-        </button>
-      </div>
+      <Pager :first="first" :last="last" :pages="pages" :left="total - (first - 1) * 60 - items.length" :loading="loadingMore" @more="loadMore" />
     </div>
-    <LandingLinks v-if="landing" :city="landing.city" :cat="landing.cat" :cities="facets.cities" :cats="facets.cats" />
+    <LandingLinks v-if="landing" :city="landing.city" :cat="landing.cat" :when="landing.when" :cities="facets.cities" :cats="facets.cats" />
     <MobileFilters :facets="facets" :total="total" />
   </main>
 </template>
@@ -275,7 +257,8 @@ useSeo(() => {
 .hero :deep(.part > .slot) { animation: rise 0.7s var(--ease) backwards; }
 .hero :deep(.part:nth-child(2) > .slot) { animation-delay: 0.07s; }
 .hero :deep(.part:nth-child(3) > .slot) { animation-delay: 0.14s; }
-@keyframes rise { from { opacity: 0; transform: translateY(0.35em) rotate(1.5deg); } }
+/* Visible from the first frame: a headline that fades in counts as not yet loaded. */
+@keyframes rise { from { transform: translateY(0.35em) rotate(1.5deg); } }
 
 .earlier { align-items: center; margin-bottom: 14px; }
 .earlier-title { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; color: var(--soluk); }
@@ -358,9 +341,6 @@ useSeo(() => {
 .nothing { display: grid; justify-items: start; gap: 12px; padding-block: 64px; max-width: 46ch; }
 .nothing h2 { font-family: var(--display); font-stretch: 82%; font-weight: 800; font-size: clamp(1.6rem, 4vw, 2.4rem); line-height: 1.05; }
 .nothing p { color: var(--soluk); }
-
-.pager { display: flex; justify-content: center; padding-top: 44px; }
-.load { min-height: 48px; padding: 0 24px; border-color: var(--isik); color: var(--isik); }
 
 @media (max-width: 720px) {
   .hero { padding-block: 22px 16px; }

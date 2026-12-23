@@ -51,7 +51,7 @@ function search(q = text.value) {
   const term = q.trim()
   close()
   if (term) recent.add({ label: term, to: `/?q=${encodeURIComponent(term)}`, kind: 'search' })
-  router.push({ path: '/', query: { ...(route.path === '/' ? route.query : {}), q: term || undefined } })
+  router.push({ path: '/', query: { ...(route.path === '/' ? route.query : {}), q: term || undefined, sayfa: undefined } })
 }
 function open(r: Recent) {
   recent.add(r)
@@ -103,7 +103,7 @@ const RECENT_ICON = { search: 'ph:clock-counter-clockwise-bold', artist: 'ph:use
           </template>
           <template v-if="hints.events.length">
             <p class="group">Etkinlikler</p>
-            <button v-for="e in hints.events" :key="e.id" type="button" class="hint" @click="open({ label: e.title, to: `/e/${e.id}`, kind: 'event' })">
+            <button v-for="e in hints.events" :key="e.id" type="button" class="hint" @click="open({ label: e.title, to: eventPath(e), kind: 'event' })">
               <Icon :name="categoryOf(e.cat).icon" class="ico" />
               <span class="main">{{ e.title }}</span>
               <span class="side">{{ dayShort(e.nextStart) }}, {{ e.city }}</span>

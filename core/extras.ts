@@ -1,5 +1,6 @@
 // Read-side extras: the home shelves, map points, calendar files, change history and the seller status report.
 import { readFileSync } from 'node:fs'
+import { current } from './addresses.ts'
 import { db } from './db.ts'
 import { matchingEventIds, paramsFromQuery, searchEvents, SELLER_LABELS } from './query.ts'
 import type { SearchParams } from './query.ts'
@@ -75,8 +76,9 @@ function vevent(e: { id: string, title: string, venue: string, city: string | nu
 const calendar = (events: string[]) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//tekgise//TR', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:tekgişe', ...events, 'END:VCALENDAR'].join('\r\n') + '\r\n'
 
 /** One session of an event as a calendar file. */
-export function eventIcs(id: string, startsAt: string | undefined, base: string): string | null {
+export function eventIcs(address: string, startsAt: string | undefined, base: string): string | null {
   const d = db()
+  const id = current('event', address)
   const e = d.prepare('select id, title, venue, city, first_start from events where id = ?').get(id) as any
   if (!e) return null
   const known = d.prepare('select 1 from listings where event_id = ? and coalesce(session, starts_at) = ?').get(id, startsAt ?? '')

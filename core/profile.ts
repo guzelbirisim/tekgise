@@ -2,22 +2,22 @@
 // and a profile's short code lets a second device point at the same one.
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { groupKey } from './build.ts'
-import { db, tx } from './db.ts'
+import { current } from './addresses.ts'
+import { db, newCode, newFeed, tx } from './db.ts'
 
-const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' // no 0/O, 1/I/L
-const newCode = () => Array.from(randomBytes(8), b => ALPHABET[b % ALPHABET.length]).join('')
+const MOST_SAVED = 500
 const now = () => new Date().toISOString()
 
 export const newProfileId = () => randomUUID()
 
-export function ensureProfile(id: string): { id: string, code: string } {
+export function ensureProfile(id: string) {
   const d = db()
-  const found = d.prepare('select id, code from profiles where id = ?').get(id) as { id: string, code: string } | undefined
-  if (found) return found
-  const code = newCode()
-  d.prepare('insert into profiles (id, code, created_at) values (?, ?, ?)').run(id, code, now())
-  return { id, code }
+  if (!d.prepare('select 1 from profiles where id = ?').get(id)) d.prepare('insert into profiles (id, code, feed, created_at) values (?, ?, ?, ?)').run(id, newCode(), newFeed(), now())
 }
+
+/** Every browser that ever looked in has a profile. Those that kept nothing go after a month; one that returns gets a new one under the same cookie. */
+export const pruneProfiles = () => Number(db().prepare(`delete from profiles where created_at < ? and id not in (select profile from favorites where profile is not null)
+  and id not in (select device from alerts) and id not in (select profile from push_subs)`).run(new Date(Date.now() - 30 * 86400e3).toISOString()).changes)
 
 /**
  * Point this device at the profile that owns `code`. What the device had saved moves across, so nothing is lost.
@@ -54,15 +54,16 @@ function anchorOf(eventId: string): string | null {
 export const savedIds = (profile: string) =>
   (db().prepare('select f.event_id as id from favorites f join events e on e.id = f.event_id where f.profile = ? order by f.added_at desc').all(profile) as { id: string }[]).map(r => r.id)
 
-export function saveEvent(profile: string, eventId: string): boolean {
+export function saveEvent(profile: string, address: string): boolean {
+  const eventId = current('event', address)
   const key = anchorOf(eventId)
   const title = (db().prepare('select title from events where id = ?').get(eventId) as any)?.title
-  if (!key || !title) return false
+  if (!key || !title || (db().prepare('select count(*) as n from favorites where profile = ?').get(profile) as { n: number }).n >= MOST_SAVED) return false
   db().prepare('insert or replace into favorites (profile, gkey, event_id, title, added_at) values (?, ?, ?, ?, ?)').run(profile, key, eventId, title, now())
   return true
 }
 
-export const unsaveEvent = (profile: string, eventId: string) => db().prepare('delete from favorites where profile = ? and event_id = ?').run(profile, eventId).changes > 0
+export const unsaveEvent = (profile: string, eventId: string) => db().prepare('delete from favorites where profile = ? and event_id = ?').run(profile, current('event', eventId)).changes > 0
 
 // --- Admin ---------------------------------------------------------------------------------------
 
@@ -82,7 +83,7 @@ export function isAdminKey(given: string | undefined | null): boolean {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
-export const findProfile = (id: string) => (db().prepare('select id, code from profiles where id = ?').get(id) as { id: string, code: string } | undefined) ?? null
+export const findProfile = (id: string) => (db().prepare('select id, code, feed from profiles where id = ?').get(id) as { id: string, code: string, feed: string } | undefined) ?? null
 
 /** Known crawlers by name. Never by "bot" alone: CUBOT is a phone. */
 export const isCrawler = (agent: string | undefined) =>

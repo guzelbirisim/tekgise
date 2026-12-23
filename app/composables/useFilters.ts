@@ -60,11 +60,13 @@ export function useFilters() {
       ilce: s.districts.join(',') || undefined,
       surekli: s.allOngoing ? 'hepsi' : q1(route.query.surekli) === '1' ? '1' : undefined,
       ucuz: s.saving ? '1' : undefined,
+      sayfa: pageOf(route.query) > 1 ? pageOf(route.query) : undefined,
     }
   })
 
   function patch(changes: LocationQueryRaw) {
-    const next: LocationQueryRaw = { ...route.query, ...changes }
+    // Another filter is another list: back to its first page.
+    const next: LocationQueryRaw = { ...route.query, sayfa: undefined, ...changes }
     for (const k of Object.keys(next)) if (next[k] == null || next[k] === '') delete next[k]
     router.replace({ path: '/', query: next })
   }

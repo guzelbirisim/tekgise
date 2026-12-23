@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// Plain links to the neighbouring city and category pages. The filters above are buttons, which a crawler cannot follow.
+// Plain links to the neighbouring city and category pages, and to the venues and artists with the most on. The filters above are buttons, which a crawler cannot follow.
 interface Facet { value: string | null, count: number }
-const props = defineProps<{ city: string | null, cat: string | null, cities: Facet[], cats: Facet[] }>()
+const props = defineProps<{ city: string | null, cat: string | null, when: When | null, cities: Facet[], cats: Facet[] }>()
 
+const { data: known } = useLazyFetch('/api/popular', { query: computed(() => ({ sehir: props.city ?? undefined, kategori: props.cat ?? undefined })) })
 const ENOUGH = 5
 const links = (facets: Facet[], make: (value: string) => [string | null, string | null], current: string | null) => facets
   .filter(f => f.value && f.value !== current && f.value !== 'diger' && f.count >= ENOUGH).slice(0, 24)
@@ -10,6 +11,9 @@ const links = (facets: Facet[], make: (value: string) => [string | null, string 
 const groups = computed(() => [
   { title: props.city ? `${locative(props.city)} başka neler var?` : 'Türlere göre', links: links(props.cats, v => [props.city, v], props.cat) },
   { title: 'Şehirlere göre', links: links(props.cities, v => [v, props.cat], props.city) },
+  { title: 'Ne zaman?', links: props.cat ? [] : ([null, 'bugun', 'hafta-sonu'] as const).filter(w => w !== props.when).map(w => ({ to: landingPath(props.city, null, w), label: landingName(props.city, null, w) })) },
+  { title: 'Öne çıkan mekanlar', links: (known.value?.venues ?? []).map(v => ({ to: `/mekan/${v.slug}`, label: v.name })) },
+  { title: 'Öne çıkan sanatçılar', links: (known.value?.artists ?? []).map(a => ({ to: `/sanatci/${a.slug}`, label: a.name })) },
 ].filter(g => g.links.length))
 </script>
 

@@ -11,8 +11,8 @@
   --soluk: #a9a2c9;       /* secondary text */
   --tukendi: #ff7a6b;     /* sold out */
 
-  --display: 'Bricolage Grotesque', 'Arial Narrow', sans-serif;
-  --body: 'Instrument Sans', system-ui, sans-serif;
+  --display: 'Bricolage Grotesque Variable', 'Arial Narrow', sans-serif;
+  --body: 'Instrument Sans Variable', system-ui, sans-serif;
 
   --page: min(1320px, 100% - 2 * var(--gutter));
   /* Wide enough to clear a phone's notch when it is held sideways. */
@@ -84,7 +84,7 @@ img { display: block; max-width: 100%; }
   color: var(--murekkep);
 }
 .chip .count { font-size: 0.8rem; color: var(--soluk); font-variant-numeric: tabular-nums; }
-.chip[aria-pressed='true'] .count, .chip.is-on .count { color: rgb(27 22 51 / 0.6); }
+.chip[aria-pressed='true'] .count, .chip.is-on .count { color: rgb(27 22 51 / 0.72); }
 .chip:disabled { opacity: 0.38; cursor: default; }
 
 /* Horizontal rails that scroll under the finger without showing a bar. */
