@@ -223,6 +223,10 @@ export function sitemapPaths(): string[] {
   const all = (sql: string) => (d.prepare(sql).all() as { v: string }[]).map(r => r.v)
   return ['/',
     ...all('select city as v from events where city is not null group by city having count(*) >= 10 order by count(*) desc').map(c => `/?sehir=${encodeURIComponent(c)}`),
+    // One category, in the whole country and in each city that has some of it: "Ankara konserleri". Spelled as in app/utils/landing.ts.
+    ...all("select cat as v from events where cat != 'diger' and ongoing = 0 group by cat having count(*) >= 10 order by count(*) desc").map(c => `/?kategori=${c}`),
+    ...(d.prepare("select city, cat from events where city is not null and cat != 'diger' and ongoing = 0 group by city, cat having count(*) >= 5 order by count(*) desc").all() as { city: string, cat: string }[])
+      .map(r => `/?sehir=${encodeURIComponent(r.city)}&kategori=${r.cat}`),
     ...all('select id as v from events order by first_start').map(id => `/e/${id}`),
     ...all('select slug as v from venues order by events desc').map(s => `/mekan/${s}`),
     ...all('select slug as v from artists order by events desc').map(s => `/sanatci/${s}`),

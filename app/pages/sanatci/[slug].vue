@@ -5,9 +5,10 @@ const request = useLazyFetch<{ artist: { slug: string, name: string, image: stri
 const { data, error, status, refresh } = request
 useMissing(request)
 
+const site = useRuntimeConfig().public.siteUrl
 const artist = computed(() => data.value?.artist)
 useSeo(() => (artist.value
-  ? { title: `${artist.value.name} biletleri ve etkinlikleri – tekgişe`, description: `${artist.value.name}: yaklaşan ${artist.value.events} etkinlik, tarihleri ve tüm satıcılardaki bilet fiyatları.`, path: `/sanatci/${artist.value.slug}`, image: artist.value.image }
+  ? { title: `${artist.value.name} biletleri ve etkinlikleri – tekgişe`, description: `${artist.value.name}: yaklaşan ${artist.value.events} etkinlik, tarihleri ve tüm satıcılardaki bilet fiyatları.`, path: `/sanatci/${artist.value.slug}`, image: artist.value.image, schema: [breadcrumbs(site, [[artist.value.name, `/sanatci/${artist.value.slug}`]])] }
   : { title: 'tekgişe' }))
 </script>
 

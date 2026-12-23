@@ -5,9 +5,10 @@ const request = useLazyFetch<{ venue: { slug: string, name: string, city: string
 const { data, error, status, refresh } = request
 useMissing(request)
 
+const site = useRuntimeConfig().public.siteUrl
 const venue = computed(() => data.value?.venue)
 useSeo(() => (venue.value
-  ? { title: `${venue.value.name} etkinlikleri ve biletleri – tekgişe`, description: `${venue.value.name}${venue.value.city ? `, ${venue.value.city}` : ''}: yaklaşan ${venue.value.events} etkinlik, tarihleri ve tüm satıcılardaki bilet fiyatları.`, path: `/mekan/${venue.value.slug}` }
+  ? { title: `${venue.value.name}${venue.value.city && !venue.value.name.toLocaleLowerCase('tr').includes(venue.value.city.toLocaleLowerCase('tr')) ? ` ${venue.value.city}` : ''} etkinlikleri ve biletleri – tekgişe`, description: `${venue.value.name}${venue.value.city ? `, ${venue.value.city}` : ''}: yaklaşan ${venue.value.events} etkinlik, tarihleri ve tüm satıcılardaki bilet fiyatları.`, path: `/mekan/${venue.value.slug}`, schema: [breadcrumbs(site, [...(venue.value.city ? [[landingName(venue.value.city, null), landingPath(venue.value.city, null)] as [string, string]] : []), [venue.value.name, `/mekan/${venue.value.slug}`]])] }
   : { title: 'tekgişe' }))
 </script>
 

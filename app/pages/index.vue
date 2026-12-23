@@ -122,12 +122,23 @@ watch(() => data.value?.items, async () => {
   if (cards.length) gsap.fromTo(cards, { y: 22, opacity: 0, rotate: -1.2 }, { y: 0, opacity: 1, rotate: 0, duration: 0.5, ease: 'power3.out', stagger: 0.028, clearProps: 'all' })
 })
 
-// The front page and each city's are for search engines; searches and filter combinations are not.
+// The front page and those of one city and/or one category are for search engines; searches and other filters are not.
+const landing = computed(() => landingOf(route.query))
+const siteUrl = useRuntimeConfig().public.siteUrl
 useSeo(() => {
-  const keys = Object.keys(route.query), city = f.state.value.cities.length === 1 ? f.state.value.cities[0]! : null
   if (f.state.value.q) return { title: `${f.state.value.q} – tekgişe` }
-  if (city && keys.length === 1) return { title: `${city} etkinlikleri ve biletleri – tekgişe`, description: `${city} konser, tiyatro, stand-up ve festival takvimi. Biletix, Bubilet, Passo, Biletinial ve diğer satıcıların fiyatları tek yerde.`, path: `/?sehir=${encodeURIComponent(city)}` }
-  return { title: 'tekgişe – tüm biletler tek gişede', description: "Türkiye'deki konser, tiyatro, stand-up, spor ve festival biletleri tek yerde. Biletix, Bubilet, Passo, Biletinial ve diğer satıcıların fiyatlarını karşılaştır.", path: '/', index: !keys.length }
+  const l = landing.value
+  if (l && (l.city || l.cat)) {
+    const name = landingName(l.city, l.cat), path = landingPath(l.city, l.cat)
+    return {
+      title: `${name} ve biletleri – tekgişe`,
+      description: `${name}: yaklaşan ${total.value.toLocaleString('tr-TR')} etkinliğin tarihleri, mekanları ve bilet fiyatları. Biletix, Bubilet, Passo, Biletinial ve diğer satıcılar tek yerde.`,
+      // A page with next to nothing on it only disappoints whoever finds it.
+      path, index: total.value >= 3,
+      schema: [breadcrumbs(siteUrl, l.city && l.cat ? [[landingName(l.city, null), landingPath(l.city, null)], [name, path]] : [[name, path]])],
+    }
+  }
+  return { title: 'tekgişe – tüm biletler tek gişede', description: "Türkiye'deki konser, tiyatro, stand-up, spor ve festival biletleri tek yerde. Biletix, Bubilet, Passo, Biletinial ve diğer satıcıların fiyatlarını karşılaştır.", path: '/', index: !!l, schema: [siteSchema(siteUrl)] }
 })
 </script>
 
@@ -253,6 +264,7 @@ useSeo(() => {
         </button>
       </div>
     </div>
+    <LandingLinks v-if="landing" :city="landing.city" :cat="landing.cat" :cities="facets.cities" :cats="facets.cats" />
     <MobileFilters :facets="facets" :total="total" />
   </main>
 </template>

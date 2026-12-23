@@ -20,8 +20,8 @@ export function useSeo(read: () => Seo) {
         { property: 'og:type', content: 'website' },
         { property: 'og:site_name', content: 'tekgişe' },
         { property: 'og:locale', content: 'tr_TR' },
-        { property: 'og:image', content: s.image || `${site}/icon-512.png` },
-        { name: 'twitter:card', content: s.image ? 'summary_large_image' : 'summary' },
+        { property: 'og:image', content: s.image || `${site}/og.png` },
+        { name: 'twitter:card', content: 'summary_large_image' },
       ],
       script: index && s.schema?.length ? [{ type: 'application/ld+json', innerHTML: scriptJson(s.schema) }] : [],
     }

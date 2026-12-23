@@ -63,10 +63,14 @@ useSeo(() => {
   const where = [e.venue, e.city].filter(Boolean).join(', ')
   const when = first ? `${dayShort(first.startsAt)} ${timeOf(first.startsAt)}${sessions.value.length > 1 ? ` ve ${sessions.value.length - 1} tarih daha` : ''}` : ''
   return {
-    title: `${e.title}${e.city && !e.title.toLocaleLowerCase('tr').includes(e.city.toLocaleLowerCase('tr')) ? ` ${e.city}` : ''} biletleri – tekgişe`,
+    // The date tells apart the many shows with the same name in the same city.
+    title: `${e.title}${e.city && !e.title.toLocaleLowerCase('tr').includes(e.city.toLocaleLowerCase('tr')) ? ` ${e.city}` : ''} biletleri${first ? `, ${dayShort(first.startsAt)}` : ''} – tekgişe`,
     description: `${[e.title, where, when].filter(Boolean).join(' · ')}. ${sellers.length > 1 ? `${joinNames(sellers)} fiyatlarını karşılaştır` : `Bilet: ${sellers[0] ?? 'satıcıda'}`}${e.priceMin ? `, ${lira(e.priceMin)}'den başlayan fiyatlar` : ''}.`,
     path, image: e.image, index: sessions.value.length > 0,
-    schema: eventSchema(e, sessions.value.slice(0, 10), site + path, sellerName),
+    schema: [
+      ...eventSchema(e, sessions.value.slice(0, 10), site + path, sellerName, data.value.artists),
+      breadcrumbs(site, [...(e.city ? [[landingName(e.city, null), landingPath(e.city, null)] as [string, string]] : []), [e.title, path]]),
+    ],
   }
 })
 </script>

@@ -73,6 +73,9 @@ writeFileSync('public/icon-maskable-512.png', png(svg(64, 64, `<rect width="64" 
 const cutouts = mark.replace(/fill="[^"]+"/g, 'fill="black"').replace(/<path fill="black" d="M13[^"]*"\/>/, '')
 writeFileSync('public/icon-badge.png', png(svg(64, 64, `<mask id="m"><rect width="64" height="64" fill="white"/>${cutouts}</mask><g mask="url(#m)" transform="translate(32 32) scale(1.1) translate(-32 -32)"><path fill="white" transform="rotate(-9 32 32)" d="${ticketPath}"/></g>`), 96))
 
+// Shown when a page without a picture of its own is shared.
+writeFileSync('public/og.png', png(svg(1200, 630, `<rect width="1200" height="630" fill="${NIGHT}"/><g transform="translate(${600 - lockupWidth * 2.5} 155) scale(5)">${mark}${wordPath(70, 13)}</g>`), 1200))
+
 // favicon.ico: a PNG wrapped in the ICO container, one entry per size.
 const sizes = [16, 32, 48]
 const images = sizes.map(s => png(icon, s))
