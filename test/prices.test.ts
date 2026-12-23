@@ -71,7 +71,16 @@ describe('reports from visitors', () => {
     expect(all).not.toContain('old499')
     db().exec('delete from reports')
     for (let i = 0; i < 20; i++) add.run(id(), 'fiyat', `v${i}`, 't', new Date().toISOString())
-    expect(addReport('p6', id(), 'fiyat', '')).toBe('limit')
+    add.run('other', 'fiyat', 'someone', 't', '2020-01-01T00:00:00.000Z')
+    expect(addReport('p6', id(), 'fiyat', '')).toBe('ok')
+    const kept = db().prepare('select profile from reports where event_id = ?').all(id()).map((r: any) => r.profile)
+    expect(kept).toHaveLength(20)
+    expect(kept).toContain('p6')
+    // A flood about one event does not push out an older report about another.
+    for (let i = 0; i < 480; i++) add.run('flood', 'fiyat', `f${i}`, 't', new Date().toISOString())
+    expect(addReport('p7', id(), 'tarih', '')).toBe('ok')
+    expect(db().prepare("select count(*) as n from reports where event_id = 'other'").get()).toEqual({ n: 1 })
+    expect(db().prepare('select count(*) as n from reports').get()).toEqual({ n: 500 })
     db().exec('delete from reports')
   })
   it('stops one visitor after ten a day', () => {
