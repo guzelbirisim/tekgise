@@ -65,6 +65,8 @@ console.log('with the kind of act', pages.size)
 
 // The last three whole months, people only.
 const month = n => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1)).toISOString().slice(0, 10).replaceAll('-', '') }
+// Looked over by hand: a genre, a party night, and a band that is probably another one.
+const WRONG = new Set(['crush', 'rock-roll', 'walkman'])
 const fame = {}, { reads } = done
 for (const [slug, page] of pages) {
   if (reads[page] === undefined) {
@@ -73,7 +75,7 @@ for (const [slug, page] of pages) {
     save()
     await sleep(120)
   }
-  if (reads[page] > 0) fame[slug] = reads[page]
+  if (reads[page] > 0 && !WRONG.has(slug)) fame[slug] = reads[page]
 }
 writeFileSync(OUT, `${JSON.stringify(Object.fromEntries(Object.entries(fame).sort((a, b) => a[0].localeCompare(b[0], 'en'))), null, 1)}\n`)
 console.log('written', Object.keys(fame).length)
