@@ -65,8 +65,8 @@ console.log('with the kind of act', pages.size)
 
 // The last three whole months, people only.
 const month = n => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1)).toISOString().slice(0, 10).replaceAll('-', '') }
-// Looked over by hand: a genre, a party night, and a band that is probably another one.
-const WRONG = new Set(['crush', 'rock-roll', 'walkman'])
+// Looked over by hand: a genre and a party night.
+const WRONG = new Set(['rock-roll', 'walkman'])
 const fame = {}, { reads } = done
 for (const [slug, page] of pages) {
   if (reads[page] === undefined) {
