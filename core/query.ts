@@ -1,4 +1,5 @@
 // Read side: everything the site asks the database.
+import { oldSince } from './build.ts'
 import { current } from './addresses.ts'
 import { CATEGORIES } from './categories.ts'
 import { db, LIST_PRICE_SOURCES } from './db.ts'
@@ -181,19 +182,27 @@ function runSearch(p: SearchParams) {
   const size = p.size ?? 60
   // An event whose first session has already passed since the last build shows its next one instead.
   const nextStart = bounded ? 's.next_start' : `case when e.first_start >= ? then e.first_start else coalesce((select min(l.starts_at) from listings l where l.event_id = e.id and l.starts_at >= ?), e.first_start) end`
-  const items = d.prepare(`select e.id, e.title, e.cat, e.sub, e.city, e.side, e.venue, e.image, e.sessions, e.price_min as priceMin, e.sellers, e.sold_out as soldOut, e.first_seen as firstSeen, e.saving, e.ongoing, e.district,
-      ${nextStart} as nextStart, ${bounded ? 's.in_range' : 'e.sessions'} as inRange
-    from ${source} ${w.sql} order by ${order} limit ? offset ?`).all(...(bounded ? [] : [from, from]), ...w.args, size, ((p.page ?? 1) - 1) * size)
+  // By popularity, a tour takes one place, with its other stops counted on it; otherwise it would fill the page.
+  const once = p.sort === 'popular' && !p.q && !p.ids?.length
+  const show = 'coalesce(e.act, e.id)'
+  const listed = once ? (d.prepare(`select count(distinct ${show}) as n from ${source} ${w.sql}`).get(...w.args) as { n: number }).n : total
+  const pages = Math.ceil(listed / size)
+  const tour = once ? `, row_number() over (partition by ${show} order by ${order}) as nth, count(*) over (partition by ${show}) - 1 as others, row_number() over (order by ${order}) as place,
+      case when e.act like 'a:%' then (select name from artists where slug = substr(e.act, 3)) end as actName` : ''
+  const items = d.prepare(`${once ? 'select * from (' : ''}select e.id, e.title, e.cat, e.sub, e.city, e.side, e.venue, e.image, e.sessions, e.price_min as priceMin, e.sellers, e.sold_out as soldOut, e.first_seen as firstSeen, e.saving, e.ongoing, e.district,
+      ${nextStart} as nextStart, ${bounded ? 's.in_range' : 'e.sessions'} as inRange${tour}
+    from ${source} ${w.sql} ${once ? ') where nth = 1 order by place' : `order by ${order}`} limit ? offset ?`).all(...(bounded ? [] : [from, from]), ...w.args, size, ((p.page ?? 1) - 1) * size)
 
   const none = { cities: [], cats: [], subs: [], sellers: [], sides: [], districts: [] } as Record<string, { value: string | null, count: number }[]>
-  if (p.facets === false) return { total, pages: Math.ceil(total / size), items, facets: none }
+  if (p.facets === false) return { total, listed, pages, items, facets: none }
 
   const sellerCounts: Record<string, number> = {}
   for (const row of facet('e.sellers', ['sellers'])) for (const s of (row.value ?? '').split(',')) if (s) sellerCounts[s] = (sellerCounts[s] ?? 0) + row.count
 
   return {
     total,
-    pages: Math.ceil(total / size),
+    listed,
+    pages,
     items,
     facets: {
       cities: facet('e.city', ['cities']).filter(f => f.value),
@@ -216,8 +225,9 @@ export function getEvent(address: string) {
   const artists = d.prepare('select a.slug, a.name, a.events from event_artists ea join artists a on a.slug = ea.slug where ea.event_id = ? order by a.events desc limit 12').all(id)
   const listPrice = [...LIST_PRICE_SOURCES].map(s => `'${s}'`).join(',')
   const offers = d.prepare(`select l.source, l.url, coalesce(l.session, l.starts_at) as session, l.starts_at as startsAt, l.venue, l.price_min as priceMin, l.price_max as priceMax, l.sold_out as soldOut, l.detailed, l.suspect, l.series_price as seriesPrice, l.source in (${listPrice}) as listPrice,
-      (select f.fetched_at from fetches f where f.source = l.source and f.event_key = l.event_key) as checkedAt
-    from listings l where l.event_id = ? and l.starts_at >= ? order by session, l.suspect, l.price_min is null, l.price_min`).all(id, `${nowLocal().slice(0, 10)}T00:00`)
+      (select f.fetched_at from fetches f where f.source = l.source and f.event_key = l.event_key) as checkedAt,
+      case when l.last_seen < ? then l.last_seen end as oldSince
+    from listings l where l.event_id = ? and l.starts_at >= ? order by session, l.suspect, l.price_min is null, l.price_min`).all(oldSince(), id, `${nowLocal().slice(0, 10)}T00:00`)
   const changes = d.prepare('select kind, old, new, at from event_changes where event_id = ? order by at desc limit 8').all(id)
   const nearby = event.venueSlug
     ? d.prepare(`select id, title, cat, image, first_start as nextStart, price_min as priceMin, sellers, venue, city, sessions, sold_out as soldOut, saving from events
@@ -245,7 +255,7 @@ export function sitemapPages(): { path: string, changed?: string }[] {
   const names = (sql: string) => all<{ v: string }>(sql).map(r => r.v)
   const changed = 'coalesce(s.changed_at, e.first_seen)'
   return [
-    ...['/', '/?zaman=bugun', '/?zaman=hafta-sonu', '/mekanlar', '/sanatcilar',
+    ...['/', '/?zaman=bugun', '/?zaman=hafta-sonu', '/mekanlar', '/sanatcilar', '/gizlilik',
       ...names('select city as v from events where city is not null group by city having count(*) >= 10 order by count(*) desc').map(c => `/?sehir=${encodeURIComponent(c)}`),
       // Cities where something is on every day.
       ...names('select city as v from events where city is not null group by city having count(*) >= 100 order by count(*) desc').flatMap(c => ['bugun', 'hafta-sonu'].map(w => `/?sehir=${encodeURIComponent(c)}&zaman=${w}`)),
@@ -338,7 +348,47 @@ export function popular(city: string | null, cat: string | null) {
 
 /** Every venue with something on, by city; every artist, by name. */
 export const allVenues = () => db().prepare("select slug, name, coalesce(city, 'Diğer') as city, events from venues order by name").all() as { slug: string, name: string, city: string, events: number }[]
-export const allArtists = () => db().prepare('select slug, name, events, popularity from artists order by name').all() as { slug: string, name: string, events: number, popularity: number }[]
+/** An artist's kind is what most of their events are. */
+const KINDS = `select slug, cat from (select ea.slug, e.cat, row_number() over (partition by ea.slug order by count(*) desc, e.cat) as nth from event_artists ea join events e on e.id = ea.event_id group by ea.slug, e.cat) where nth = 1`
+export const allArtists = () => db().prepare(`select a.slug, a.name, a.events, k.cat from artists a join (${KINDS}) k on k.slug = a.slug order by a.name`).all() as { slug: string, name: string, events: number, cat: string }[]
+
+/** What comes next for each: the poster, the day and the place. */
+const nextOf = (where: string) => db().prepare(`select e.title, e.cat, e.image, e.city, e.venue, min(l.starts_at) as startsAt from events e join listings l on l.event_id = e.id and l.starts_at >= ?
+  where ${where} group by e.id order by e.ongoing, startsAt limit 1`)
+type Next = { title: string, cat: string, image: string | null, city: string | null, venue: string | null, startsAt: string }
+
+/** The most popular artists, of one kind if asked. People in the same play share its poster, so only the first of them is taken. */
+export function topArtists(kind: string | null, count = 12) {
+  const rows = db().prepare(`select a.slug, a.name, a.events, a.image from artists a join (${KINDS}) k on k.slug = a.slug
+    where ?1 is null or k.cat = ?1 order by a.popularity desc, a.events desc, a.slug limit 200`).all(kind) as { slug: string, name: string, events: number, image: string | null }[]
+  const next = nextOf('e.id in (select event_id from event_artists where slug = ?)')
+  // Their own show's poster before that of a festival they share with twenty others.
+  const own = db().prepare(`select e.image from event_artists ea join events e on e.id = ea.event_id where ea.slug = ? and e.image is not null
+    order by (select count(*) from event_artists x where x.event_id = e.id), e.popularity desc, e.first_start limit 1`)
+  const posters = new Set<string>()
+  const out: (typeof rows[number] & { next: Next })[] = []
+  for (const a of rows) {
+    if (out.length === count) break
+    const coming = next.get(nowLocal(), a.slug) as Next | undefined
+    const image = (own.get(a.slug) as { image: string } | undefined)?.image ?? a.image
+    if (!coming || !image || posters.has(image) || NO_ACT.test(fold(a.name))) continue
+    posters.add(image)
+    out.push({ ...a, image, next: coming })
+  }
+  return out
+}
+// Sellers also name halls and organisers as performers.
+const NO_ACT = /\b(sahne|sahnesi|muzesi|merkezi|turlari|etkinlikleri|festivali)\b/
+
+/** The most popular venues, in one city if asked, with what is on next. */
+export function topVenues(city: string | null, count = 9) {
+  const rows = db().prepare(`select slug, name, city, events from venues where ?1 is null or coalesce(city, 'Diğer') = ?1 order by popularity desc, events desc, slug limit 60`).all(city) as { slug: string, name: string, city: string | null, events: number }[]
+  const next = nextOf('e.venue_slug = ?')
+  return rows.flatMap((v) => {
+    const coming = next.get(nowLocal(), v.slug) as Next | undefined
+    return coming ? [{ ...v, next: coming }] : []
+  }).slice(0, count)
+}
 
 // --- Alerts ----------------------------------------------------------------------------------
 

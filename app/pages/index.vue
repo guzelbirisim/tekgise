@@ -2,7 +2,7 @@
 import type { CardEvent } from '~/components/EventCard.vue'
 
 interface Facet { value: string | null, count: number }
-interface Result { total: number, pages: number, items: CardEvent[], corrected?: string, facets: { cities: Facet[], cats: Facet[], subs: Facet[], sellers: Facet[], sides: Facet[], districts: Facet[] } }
+interface Result { total: number, listed: number, pages: number, items: CardEvent[], corrected?: string, facets: { cities: Facet[], cats: Facet[], subs: Facet[], sellers: Facet[], sides: Facet[], districts: Facet[] } }
 interface Home { popular: CardEvent[], weekend: { range: { from: string, to: string }, items: CardEvent[] }, cheaper: CardEvent[], fresh: CardEvent[], ongoing: CardEvent[] }
 
 const route = useRoute()
@@ -28,6 +28,8 @@ const first = computed(() => pageOf(route.query))
 const { items, last, pages, loading: loadingMore, more: loadMore } = useMorePages<CardEvent>(data, f.apiQuery, first)
 const total = computed(() => data.value?.total ?? 0)
 const facets = computed(() => data.value?.facets ?? { cities: [], cats: [], subs: [], sellers: [], sides: [], districts: [] })
+// The list by popularity shows a tour once; its other stops are a search for its name under the same filters.
+const othersTo = (e: CardEvent) => ({ path: '/', query: { ...route.query, sirala: undefined, sayfa: undefined, q: e.actName ?? e.title } })
 const byDate = computed(() => f.state.value.sort === 'tarih')
 
 const days = computed(() => {
@@ -236,7 +238,7 @@ useSeo(() => {
           <div class="grid"><EventCard v-for="(e, i) in g.events" :key="e.id" :event="e" :eager="!browsing && !d && i < 4" /></div>
         </section>
       </template>
-      <div v-else class="grid flat"><EventCard v-for="(e, i) in items" :key="e.id" :event="e" :eager="i < 4" show-day /></div>
+      <div v-else class="grid flat"><EventCard v-for="(e, i) in items" :key="e.id" :event="e" :eager="i < 4" show-day :others-to="othersTo(e)" /></div>
 
       <SkeletonGrid v-if="!items.length && status === 'pending'" heading />
 
@@ -246,7 +248,7 @@ useSeo(() => {
         <button class="chip is-on" @click="f.clearAll()">Filtreleri temizle</button>
       </div>
 
-      <Pager :first="first" :last="last" :pages="pages" :left="total - (first - 1) * 60 - items.length" :loading="loadingMore" @more="loadMore" />
+      <Pager :first="first" :last="last" :pages="pages" :left="(data?.listed ?? total) - (first - 1) * 60 - items.length" :loading="loadingMore" @more="loadMore" />
     </div>
     <LandingLinks v-if="landing" :city="landing.city" :cat="landing.cat" :when="landing.when" :cities="facets.cities" :cats="facets.cats" />
     <MobileFilters :facets="facets" :total="total" />

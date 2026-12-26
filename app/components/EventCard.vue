@@ -3,9 +3,11 @@ export interface CardEvent {
   id: string, title: string, cat: string, sub?: string | null, city: string | null, venue: string, image: string | null
   sessions: number, priceMin: number | null, sellers: string, soldOut: number, nextStart: string, inRange?: number
   saving?: number | null, ongoing?: number
+  /** Other dates and cities of the same show, when the list shows it once. */
+  others?: number, actName?: string | null
 }
 
-const props = defineProps<{ event: CardEvent, showDay?: boolean, hideCity?: boolean, eager?: boolean }>()
+const props = defineProps<{ event: CardEvent, showDay?: boolean, hideCity?: boolean, eager?: boolean, othersTo?: object }>()
 const favorites = useFavorites()
 
 const sellers = computed(() => props.event.sellers.split(',').filter(Boolean))
@@ -50,6 +52,7 @@ const saved = computed(() => favorites.has(props.event.id))
         <span v-if="event.saving && !event.soldOut" class="saving tabular">Satıcılar arası {{ lira(event.saving) }} fark</span>
       </p>
     </NuxtLink>
+    <NuxtLink v-if="othersTo && event.others" :to="othersTo" :prefetch="false" class="others" :aria-label="`${event.actName ?? event.title}, ${event.others} etkinlik daha`">{{ event.others }} etkinlik daha</NuxtLink>
 
     <button class="heart" :aria-pressed="saved" :aria-label="saved ? 'Kaydedilenlerden çıkar' : 'Kaydet'" @click="favorites.toggle(event.id)">
       <Icon :name="saved ? 'ph:heart-fill' : 'ph:heart'" />
@@ -123,6 +126,8 @@ const saved = computed(() => favorites.has(props.event.id))
 .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 2px; font-size: 0.82rem; color: var(--soluk); }
 .more { color: var(--isik); font-weight: 600; }
 .saving { color: #8be0a4; font-weight: 600; }
+
+.others { display: inline-flex; align-items: center; min-height: 36px; color: var(--isik); font-size: 0.88rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 .heart {
   position: absolute;

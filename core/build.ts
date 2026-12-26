@@ -1,4 +1,5 @@
 // Turns raw listings into merged events: the same show at the same venue, whoever sells it.
+import { actName } from './acts.ts'
 import { createHash } from 'node:crypto'
 import { settle } from './addresses.ts'
 import { CATEGORY_BY_ID, fromSeller, fromTitle, genreFromTitle, notAConcert } from './categories.ts'
@@ -17,6 +18,7 @@ interface Row {
   tok: string[], vtok: string[], acronyms: string[], minutes: number, group: number, cat: string | null, suspect: boolean
   /** The session this row belongs to once sellers' differing hours for one show are lined up: the start time shown for it. */
   session: string
+  last_seen: string
 }
 
 // Which seller's poster and title to prefer when several have the event.
@@ -197,6 +199,13 @@ function judgePrices(list: Row[]) {
   return saving
 }
 
+/** What the stops of one tour have in common: the act at a concert, else the title without the city. */
+function showOf(title: string, cat: string, artists: string[], city: string | null): string {
+  if (cat === 'konser' && artists.length === 1) return `a:${artists[0]}`
+  const place = fold(city)
+  return `t:${titleTokens(title).filter(t => t !== place).join(' ') || titleKey(title)}`
+}
+
 /** Open nearly every day over a long stretch: an attraction, not a show. */
 function isOngoing(starts: string[]): boolean {
   const days = [...new Set(starts.map(s => s.slice(0, 10)))]
@@ -205,6 +214,9 @@ function isOngoing(starts: string[]): boolean {
   return days.length / span >= 0.6
 }
 
+/** A seller's catalogue comes in once a day. What was not in it for longer than this is old news, and shown as such. */
+export const oldSince = () => new Date(Date.now() - 36 * 3600e3).toISOString()
+
 /**
  * `record: false` rebuilds without logging price and availability changes. The refresh rebuilds after the catalogue and
  * every few hundred details, and those half-done states made prices and sellers flap in the alerts twice a day.
@@ -212,12 +224,16 @@ function isOngoing(starts: string[]): boolean {
 export function build({ record = true, beforeWrite }: { record?: boolean, beforeWrite?: () => void } = {}) {
   const d = db()
   const today = nowLocal().slice(0, 10)
-  const stale = new Date(Date.now() - 4 * 86400e3).toISOString()
-  d.prepare('delete from listings where substr(starts_at, 1, 10) < ? or last_seen < ?').run(today, stale)
+  // What a seller stopped listing goes after four days. While the seller itself cannot be reached its silence says nothing
+  // about its events, so they stay for two weeks.
+  const daysAgo = (n: number) => new Date(Date.now() - n * 86400e3).toISOString()
+  d.prepare(`delete from listings where substr(starts_at, 1, 10) < ?1 or last_seen < ?2
+    or (last_seen < ?3 and source in (select source from runs where kind = 'list' and ok = 1 and at >= ?3))`).run(today, daysAgo(14), daysAgo(4))
+  const old = oldSince()
 
   // Dates decades away are typos ("2206-11-09").
   const horizon = `${Number(today.slice(0, 4)) + 3}${today.slice(4)}`
-  const rows = (d.prepare('select id, event_id, source, event_key, title, starts_at, venue, city, lat, lon, price_min, price_max, sold_out, src_cat, performers, image, district, description, series_price from listings').all() as unknown as Row[])
+  const rows = (d.prepare('select id, event_id, source, event_key, title, starts_at, venue, city, lat, lon, price_min, price_max, sold_out, src_cat, performers, image, district, description, series_price, last_seen from listings').all() as unknown as Row[])
     .filter((r) => {
       if (NOT_AN_EVENT.test(fold(r.title)) || r.starts_at > horizon) return false
       // Rows stored before the repairs in db.ts get them here too.
@@ -317,6 +333,8 @@ export function build({ record = true, beforeWrite }: { record?: boolean, before
   const firstSeen = new Map<string, string>()
   for (const s of d.prepare('select source, event_key, first_seen from seen').all() as any[]) firstSeen.set(`${s.source}|${s.event_key}`, s.first_seen)
 
+  const splitPerformers = (r: Row) => (JSON.parse(r.performers || '[]') as string[]).flatMap(p => p.split(/\s*,\s*/))
+  const names = new Set(rows.flatMap(splitPerformers).map(p => fold(cleanTitle(p))))
   const catOverrides = new Map((d.prepare('select title_key, cat, sub from cat_overrides').all() as { title_key: string, cat: string, sub: string | null }[]).map(o => [o.title_key, o]))
   interface Built { id: string, title: string, placed: Placed, rows: Row[], artistKey: string | null, performers: string[], artists: string[], venueSlug: string | null, saving: number, keys: string[] }
   const built: Built[] = []
@@ -331,16 +349,20 @@ export function build({ record = true, beforeWrite }: { record?: boolean, before
     const placed = picked ? { cat: picked.cat, sub: picked.sub } : place(list, title)
     const halls = new Set(list.map(r => fold(r.venue)))
     // "Osman Alınca, Samed Behrengi" is two performers; "Ahmet Aslan Solo Konser" is Ahmet Aslan.
-    // At a workshop the performer field holds whoever organises it.
-    const performers = placed.cat === 'atolye' ? [] : [...new Map(list.flatMap(r => JSON.parse(r.performers || '[]') as string[]).flatMap(p => p.split(/\s*,\s*/))
+    // At a workshop the performer field holds whoever organises it; at an exhibition or a match, its name.
+    const performers = ['atolye', 'sergi', 'spor'].includes(placed.cat) ? [] : [...new Map(list.flatMap(splitPerformers)
       .map(p => cleanTitle(p).replace(/\s+((solo|halk|akustik)\s+)?konser(i)?$/i, '').replace(TOUR, ''))
       .filter(p => p.length > 1 && p.length <= 60 && !NOT_AN_ARTIST.test(fold(p)) && !A_PLACE_OR_COMPANY.test(fold(p)) && !halls.has(fold(p)))
       // Some sellers put the event's own name, or a whole billing line, in the performer field. A short title is often
       // the act itself ("Duman"), but only for concerts and the like: a play's name is not a performer.
       .filter(p => fold(p).split(' ').length <= 5 && (titleKey(p) !== titleKey(title) || (titleTokens(title).length <= 3 && TITLE_IS_ARTIST.has(placed.cat))))
+      .flatMap(p => actName(p, n => names.has(fold(n))) ?? [])
       .map(p => [fold(p), p])).values()]
     alignSessions(list)
-    built.push({ id, title, placed, rows: list, artistKey: fold(performers[0] ?? '') || titleTokens(title).join(' ') || null, performers, artists: [], venueSlug: null, saving: judgePrices(list), keys })
+    // Prices are judged with every seller's, but a gap to a price that may have changed since is no saving.
+    const all = judgePrices(list), fresh = list.filter(r => r.last_seen >= old)
+    const saving = fresh.length === list.length ? all : judgePrices(fresh)
+    built.push({ id, title, placed, rows: list, artistKey: fold(performers[0] ?? '') || titleTokens(title).join(' ') || null, performers, artists: [], venueSlug: null, saving, keys })
   }
 
   // A seller that gives no category still sells the same kind of thing as the others do under that name.
@@ -476,8 +498,8 @@ export function build({ record = true, beforeWrite }: { record?: boolean, before
     d.exec('delete from events; delete from events_fts; delete from artists; delete from event_artists; delete from venues; delete from terms; update listings set event_id = null, suspect = 0, session = null;')
     if (record) d.exec('delete from event_state')
     const link = d.prepare('update listings set event_id = ?, suspect = ?, session = ? where id = ?')
-    const insert = d.prepare(`insert or replace into events (id, title, cat, sub, city, side, venue, lat, lon, image, first_start, last_start, sessions, price_min, price_max, sellers, sold_out, first_seen, venue_slug, district, ongoing, saving, description, description_source)
-      values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    const insert = d.prepare(`insert or replace into events (id, title, cat, sub, city, side, venue, lat, lon, image, first_start, last_start, sessions, price_min, price_max, sellers, sold_out, first_seen, venue_slug, district, ongoing, saving, description, description_source, act)
+      values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     const saveState = d.prepare('insert or replace into event_state (event_id, title, price_min, sold_out, sellers, changed_at) values (?, ?, ?, ?, ?, ?)')
     const logChange = d.prepare('insert into event_changes (event_id, title, kind, old, new, at) values (?, ?, ?, ?, ?, ?)')
     const artistImage = new Map<string, string>()
@@ -512,7 +534,7 @@ export function build({ record = true, beforeWrite }: { record?: boolean, before
       insert.run(b.id, b.title, cat, sub, city, side, venue, point?.lat ?? null, point?.lon ?? null, image,
         starts[0]!, starts.at(-1)!, starts.length, priceMin, highs.length ? Math.max(...highs) : null,
         sellers, soldOut, seen, b.venueSlug, district,
-        isOngoing(starts) ? 1 : 0, saving, described?.description ?? null, described?.source ?? null)
+        isOngoing(starts) ? 1 : 0, saving, described?.description ?? null, described?.source ?? null, showOf(b.title, cat, b.artists, city))
 
       // What changed since the last build feeds the price and availability alerts.
       const was = record ? previous.get(b.id) : undefined

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-interface Offer { source: string, url: string, session: string, startsAt: string, venue: string, priceMin: number | null, priceMax: number | null, soldOut: number, detailed: number, suspect: number, seriesPrice: number, listPrice: number, checkedAt: string | null }
+interface Offer { source: string, url: string, session: string, startsAt: string, venue: string, priceMin: number | null, priceMax: number | null, soldOut: number, detailed: number, suspect: number, seriesPrice: number, listPrice: number, checkedAt: string | null, oldSince: string | null }
 interface Change { kind: string, old: string, new: string, at: string }
 
 // The short address opens the page too; the server sends a first visit on to the full one.
@@ -35,9 +35,10 @@ const showAll = ref(false)
 const shown = computed(() => (showAll.value ? sessions.value : sessions.value.slice(0, LIMIT)))
 
 // Only prices for this very session compete; a seller's one price for all dates may belong to another day.
+// Nor does one from a seller that could not be reached lately.
 // A price-list minimum may be sold out, so it never wins, and nothing below it can be called the cheapest either.
 const cheapest = (offers: Offer[]) => {
-  const priced = offers.filter(o => !o.soldOut && !o.suspect && !o.seriesPrice && o.priceMin != null)
+  const priced = offers.filter(o => !o.soldOut && !o.suspect && !o.oldSince && !o.seriesPrice && o.priceMin != null)
   return priced.length > 1 && !priced[0]!.listPrice && priced[0]!.priceMin! < priced[1]!.priceMin! ? priced[0] : null
 }
 const priceText = (o: Offer) => {
@@ -54,6 +55,7 @@ const checked = computed(() => {
   const times = data.value!.offers.map(o => o.checkedAt).filter(Boolean).sort()
   return times.length ? ago(times[0]) : ''
 })
+const unreached = computed(() => [...new Set(data.value!.offers.filter(o => o.oldSince).map(o => sellerName(o.source)))])
 // What a friend needs to know at a glance; the link's own preview adds the poster and the price.
 const shareText = computed(() => {
   const first = sessions.value[0]
@@ -146,7 +148,7 @@ useSeo(() => {
             <ul class="offers">
               <li v-for="o in s.offers" :key="o.source + o.url">
                 <a :href="o.url" target="_blank" rel="noopener" class="offer" @click="tellInterest('event', event.id, 'ticket')" :class="{ sold: o.soldOut }">
-                  <span class="seller">{{ SELLER_NAMES[o.source] ?? o.source }}<small v-if="cheapest(s.offers) === o">En ucuz</small><small v-if="o.suspect && !o.soldOut" class="doubt" title="Diğer satıcılardan çok düşük; bilet değil ek ürün fiyatı olabilir">Fiyatı doğrula</small><small v-else-if="o.seriesPrice && !o.soldOut" class="series" title="Bu satıcı tüm tarihler için tek bir en düşük fiyat veriyor; bu tarihin fiyatı farklı olabilir">Tüm tarihler</small><small v-if="o.startsAt !== s.startsAt" class="series" title="Bu satıcı aynı gösteri için farklı bir saat veriyor">Saat {{ timeOf(o.startsAt) }}</small></span>
+                  <span class="seller">{{ SELLER_NAMES[o.source] ?? o.source }}<small v-if="cheapest(s.offers) === o">En ucuz</small><small v-if="o.suspect && !o.soldOut" class="doubt" title="Diğer satıcılardan çok düşük; bilet değil ek ürün fiyatı olabilir">Fiyatı doğrula</small><small v-else-if="o.seriesPrice && !o.soldOut" class="series" title="Bu satıcı tüm tarihler için tek bir en düşük fiyat veriyor; bu tarihin fiyatı farklı olabilir">Tüm tarihler</small><small v-if="o.startsAt !== s.startsAt" class="series" title="Bu satıcı aynı gösteri için farklı bir saat veriyor">Saat {{ timeOf(o.startsAt) }}</small><small v-if="o.oldSince" class="series" title="Bu satıcıya o günden beri ulaşamadık; fiyat ve yer durumu değişmiş olabilir">Son bilgi {{ dayShort(o.oldSince) }}</small></span>
                   <span class="price tabular" :class="{ doubtful: o.suspect && !o.soldOut }" :title="o.listPrice && !o.soldOut ? 'Satıcının fiyat listesindeki en düşük kategori; tükenmiş olabilir' : undefined">{{ o.soldOut ? 'Tükendi' : priceText(o) }}</span>
                   <span class="buy">{{ o.soldOut ? 'Sayfayı aç' : 'Bilet al' }}<Icon name="ph:arrow-up-right-bold" /></span>
                 </a>
@@ -158,7 +160,8 @@ useSeo(() => {
           <button v-if="sessions.length > LIMIT && !showAll" class="chip all" @click="showAll = true">Kalan {{ sessions.length - LIMIT }} tarihi göster</button>
           <p v-if="sessions.length" class="fine">
             Fiyatlar satıcının en ucuz biletidir ve hizmet bedelini içermeyebilir; son tutar satıcının sayfasında belli olur.
-            <template v-if="checked">En eski kontrol {{ checked }}.</template>
+            <template v-if="unreached.length">{{ joinNames(unreached) }} sayfalarına bir süredir ulaşamıyoruz; oradaki fiyat ve yer durumu değişmiş olabilir.</template>
+            <template v-else-if="checked">En eski kontrol {{ checked }}.</template>
           </p>
         </section>
 

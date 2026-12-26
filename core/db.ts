@@ -83,7 +83,9 @@ create table if not exists events (
   saving real,
   description text, description_source text,
   -- How much visitors care, set after every build (interest.ts).
-  popularity real not null default 0
+  popularity real not null default 0,
+  -- The show this is one date or city of: the same for every stop of a tour.
+  act text
 );
 create index if not exists events_venue on events (venue_slug);
 create index if not exists events_image on events (image);
@@ -184,6 +186,7 @@ export function db(): DatabaseSync {
     if (!listingColumns.includes(name)) handle.exec(`alter table listings add column ${name} ${type}`)
   for (const table of ['events', 'artists', 'venues'])
     if (!handle.prepare('select 1 from pragma_table_info(?) where name = ?').get(table, 'popularity')) handle.exec(`alter table ${table} add column popularity real not null default 0`)
+  if (!handle.prepare(`select 1 from pragma_table_info('events') where name = 'act'`).get()) handle.exec('alter table events add column act text')
   if (!handle.prepare(`select 1 from pragma_table_info('interest') where name = 'saves'`).get()) handle.exec('alter table interest add column saves integer not null default 0')
   const stateColumns = handle.prepare(`select name from pragma_table_info('event_state')`).all() as { name: string }[]
   if (!stateColumns.some(c => c.name === 'changed_at')) handle.exec('alter table event_state add column changed_at text')

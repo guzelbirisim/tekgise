@@ -4,7 +4,7 @@ const install = useInstall()
 const groups = [
   { title: 'Etkinlikler', links: [['Bugün', landingPath(null, null, 'bugun')], ['Bu hafta sonu', landingPath(null, null, 'hafta-sonu')], ['Konser', landingPath(null, 'konser')], ['Tiyatro', landingPath(null, 'tiyatro')], ['Stand-up', landingPath(null, 'standup')], ['Çocuk', landingPath(null, 'cocuk')]] },
   { title: 'Şehirler', links: ['İstanbul', 'Ankara', 'İzmir', 'Antalya', 'Bursa', 'Eskişehir'].map(c => [c, landingPath(c, null)]) },
-  { title: 'Rehber', links: [['Mekanlar', '/mekanlar'], ['Sanatçılar', '/sanatcilar'], ['Site durumu', '/durum']] },
+  { title: 'Rehber', links: [['Mekanlar', '/mekanlar'], ['Sanatçılar', '/sanatcilar'], ['Site durumu', '/durum'], ['Gizlilik', '/gizlilik']] },
   { title: 'Senin için', links: [['Kaydedilenler', '/kaydedilenler'], ['Alarmlar', '/alarmlar'], ['Cihazlarını bağla', '/cihazlar']] },
 ] as { title: string, links: [string, string][] }[]
 </script>

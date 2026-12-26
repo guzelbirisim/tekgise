@@ -8,7 +8,7 @@ process.env.TEKGISE_DB = file
 const { applyDetail, db } = await import('../core/db.ts')
 const { build } = await import('../core/build.ts')
 const { famePoints, moveInterest, noteInterest } = await import('../core/interest.ts')
-const { searchEvents } = await import('../core/query.ts')
+const { allArtists, searchEvents, topArtists, topVenues } = await import('../core/query.ts')
 const { getHome } = await import('../core/extras.ts')
 
 const D = (n: number) => new Date(Date.now() + n * 86400e3).toISOString().slice(0, 10)
@@ -77,4 +77,19 @@ it('holds saves to the same limit, however many browsers one connection pretends
   for (let i = 0; i < 50; i++) db().prepare('insert into alerts (device, label, query, link, created_at, seen_at) values (?, ?, ?, ?, ?, ?)').run(`d${i}`, 'x', '{"sanatci":"duman"}', '/', '', '')
   build()
   expect(rank()).toBeLessThanOrEqual(before)
+})
+it('puts artists and venues forward with their own poster and what comes next', () => {
+  const act = (key: string, title: string, n: number, performers: string[], image: string) => applyDetail('biletix', key, [{ source: 'biletix', sourceId: key, eventKey: key, url: `https://x.test/${key}`, title, startsAt: `${D(n)}T21:00`, venue: 'Park Orman', city: 'İzmir', performers, srcCat: 'rock$MUSIC', image, priceMin: 100 } as any])
+  act('fest', 'Yaz Şenliği', 2, ['Mor ve Ötesi', 'Pinhani', 'Redd'], 'https://x.test/festival.jpg')
+  act('own', 'Mor ve Ötesi', 8, ['Mor ve Ötesi'], 'https://x.test/mor.jpg')
+  build()
+  const top = topArtists('konser')
+  const mor = top.find(a => a.name === 'Mor ve Ötesi')!
+  expect(mor.image).toBe('https://x.test/mor.jpg')
+  expect(mor.next.startsAt.slice(0, 10)).toBe(D(2))
+  expect(new Set(top.map(a => a.image)).size).toBe(top.length)
+  expect(topArtists('spor')).toEqual([])
+  expect(allArtists().every(a => a.cat === 'konser')).toBe(true)
+  expect(topVenues('İzmir').map(v => [v.name, v.next.title])).toEqual([['Park Orman', 'Yaz Şenliği']])
+  expect(topVenues(null).length).toBeGreaterThan(1)
 })
