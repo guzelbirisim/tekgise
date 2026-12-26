@@ -9,6 +9,10 @@ useSeo(() => ({ title: 'Gizlilik – tekgişe', description: 'tekgişe hangi bil
     <p class="lead">tekgişe'de hesap yok: adını, e-postanı ya da telefonunu sormayız. Reklam ve reklam amaçlı takip de yok. Sitenin çalışması için tutulanlar aşağıda.</p>
 
     <section>
+      <h2>Siteden kim sorumlu?</h2>
+      <p>tekgişe'yi Bedir Han Dinç işletir; KVKK'ya göre veri sorumlusu odur. Ulaşmak için: <a href="mailto:tekgise@bdinc.dev">tekgise@bdinc.dev</a></p>
+    </section>
+    <section>
       <h2>Kaydettiklerin ve alarmların</h2>
       <p>Tarayıcına rastgele bir numara içeren bir çerez koyarız (<code>cihaz</code>, 2 yıl). Kaydettiğin etkinlikler, kurduğun alarmlar, cihaz bağlama kodun ve takvim adresin bu numaraya bağlı olarak sunucumuzda durur. Kim olduğunu bu numaradan bilemeyiz.</p>
       <p>Hiçbir şey kaydetmeyen, alarm kurmayan ve bildirim açmayan tarayıcıların kaydı yaklaşık bir ay sonra silinir. Diğerleri sen kaldırana kadar kalır.</p>
@@ -29,6 +33,18 @@ useSeo(() => ({ title: 'Gizlilik – tekgişe', description: 'tekgişe hangi bil
     <section>
       <h2>Yalnızca tarayıcında duranlar</h2>
       <p>Seçtiğin şehirler bir çerezde (<code>sehirler</code>, 1 yıl); son baktıkların, kayıtlı filtrelerin ve bildirim teklifini kapattığın bilgisi tarayıcının kendi deposunda tutulur. Tarayıcının site verilerini silersen bunlar da gider.</p>
+    </section>
+    <section>
+      <h2>Neye dayanarak tutuyoruz?</h2>
+      <ul>
+        <li>Kaydettiklerin, alarmların, cihaz bağlama ve bildirimler: istediğin hizmeti verebilmek için (KVKK madde 5/2-c).</li>
+        <li>Ziyaret sayıları, kötüye kullanımı önleme ve hata bildirimleri: siteyi güvenli ve doğru tutmaktaki meşru menfaatimiz için (KVKK madde 5/2-f).</li>
+      </ul>
+      <p>Bu bilgiler bu sayfada yazan şekilde, siteyi kullanırken otomatik olarak ya da senin girmenle toplanır. Kimseye satılmaz.</p>
+    </section>
+    <section>
+      <h2>Veriler nerede durur?</h2>
+      <p>Sunucumuz Almanya'da, Hetzner'in veri merkezindedir; yani yukarıdaki bilgiler Türkiye dışında saklanır. Cloudflare ve bildirim hizmetleri de verileri başka ülkelerde işleyebilir.</p>
     </section>
     <section>
       <h2>Bağlandığın başka hizmetler</h2>
@@ -56,6 +72,7 @@ section { max-width: 68ch; margin-top: clamp(28px, 4vw, 42px); }
 h2 { margin-bottom: 8px; font-family: var(--display); font-stretch: 82%; font-weight: 800; font-size: 1.5rem; }
 p + p { margin-top: 10px; }
 section p, li { color: var(--soluk); line-height: 1.6; }
+ul + p { margin-top: 10px; }
 ul { margin: 0; padding-left: 1.2em; }
 li + li { margin-top: 6px; }
 section a { color: var(--isik); text-decoration: underline; text-underline-offset: 3px; }
