@@ -1,4 +1,4 @@
-// How much visitors care about each event, artist and venue: daily totals of pages opened and ticket links followed.
+// How much visitors care about each event, artist and venue: daily totals of pages opened, ticket links followed, and saves and alerts made.
 // Only totals are stored. Who did it is known for the running day, in memory, as a scrambled mark nothing leads back from.
 import { createHash, randomBytes } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
@@ -12,7 +12,7 @@ const KEEP_DAYS = 90
 /** After this many days a visit counts half. */
 const HALF_LIFE = 14
 /** Following a ticket link or saving says more than a look. */
-const WEIGHT = { opens: 1, tickets: 4, saved: 6, alert: 6 }
+const WEIGHT = { opens: 1, tickets: 4, saves: 6 }
 /** One connection may be a whole campus, but it does not decide what is popular. */
 const PER_THING = 5, PER_NETWORK = 400
 
@@ -20,13 +20,15 @@ const PER_THING = 5, PER_NETWORK = 400
 const FAME: Record<string, number> = known
 export const famePoints = (readers = 0) => Math.min(10, Math.max(0, (Math.log10(readers || 1) - 1.5) * 3.45))
 
+const ADD = 'opens = opens + excluded.opens, tickets = tickets + excluded.tickets, saves = saves + excluded.saves'
+
 let day = '', salt = randomBytes(16)
 const seen = new Set<string>()
 const counts = new Map<string, number>()
 
 /** Notes a visit; the same visitor doing the same again that day adds nothing. Returns whether it counted. */
 export function noteInterest(visitor: { address: string, agent: string }, kind: unknown, id: unknown, what: unknown, now = new Date()): boolean {
-  if ((kind !== 'event' && kind !== 'artist' && kind !== 'venue') || typeof id !== 'string' || (what !== 'open' && what !== 'ticket') || (what === 'ticket' && kind !== 'event')) return false
+  if ((kind !== 'event' && kind !== 'artist' && kind !== 'venue') || typeof id !== 'string' || (what !== 'open' && what !== 'ticket' && what !== 'save') || (what === 'ticket' && kind !== 'event')) return false
   const table = { event: 'events where id', artist: 'artists where slug', venue: 'venues where slug' }[kind]
   const key = kind === 'artist' ? id : current(kind, id)
   if (!db().prepare(`select 1 from ${table} = ?`).get(key)) return false
@@ -40,15 +42,15 @@ export function noteInterest(visitor: { address: string, agent: string }, kind: 
   if (seen.size < 500_000) seen.add(once)
   for (const k of [perNetwork, perThing]) counts.set(k, (counts.get(k) ?? 0) + 1)
 
-  db().prepare(`insert into interest (kind, id, day, opens, tickets) values (?, ?, ?, ?, ?)
-    on conflict do update set opens = opens + excluded.opens, tickets = tickets + excluded.tickets`).run(kind, key, today, what === 'open' ? 1 : 0, what === 'ticket' ? 1 : 0)
+  db().prepare(`insert into interest (kind, id, day, opens, tickets, saves) values (?, ?, ?, ?, ?, ?)
+    on conflict do update set ${ADD}`).run(kind, key, today, what === 'open' ? 1 : 0, what === 'ticket' ? 1 : 0, what === 'save' ? 1 : 0)
   return true
 }
 
 /** What was counted under an address that was given up goes to the one that took its place. */
 export function moveInterest(d: DatabaseSync, kind: Kind, from: string, to: string) {
-  d.prepare(`insert into interest (kind, id, day, opens, tickets) select kind, ?, day, opens, tickets from interest where kind = ? and id = ?
-    on conflict do update set opens = opens + excluded.opens, tickets = tickets + excluded.tickets`).run(to, kind, from)
+  d.prepare(`insert into interest (kind, id, day, opens, tickets, saves) select kind, ?, day, opens, tickets, saves from interest where kind = ? and id = ?
+    on conflict do update set ${ADD}`).run(to, kind, from)
   d.prepare('delete from interest where kind = ? and id = ?').run(kind, from)
 }
 
@@ -57,18 +59,9 @@ function measured(d: DatabaseSync, now: Date) {
   const out = { event: new Map<string, number>(), artist: new Map<string, number>(), venue: new Map<string, number>() }
   const add = (kind: Kind, id: string, n: number) => out[kind].set(id, (out[kind].get(id) ?? 0) + n)
   d.prepare('delete from interest where day < ?').run(new Date(now.getTime() - KEEP_DAYS * 86400e3).toISOString().slice(0, 10))
-  for (const r of d.prepare('select kind, id, day, opens, tickets from interest').all() as { kind: Kind, id: string, day: string, opens: number, tickets: number }[]) {
+  for (const r of d.prepare('select kind, id, day, opens, tickets, saves from interest').all() as { kind: Kind, id: string, day: string, opens: number, tickets: number, saves: number }[]) {
     const age = Math.max(0, (now.getTime() - Date.parse(`${r.day}T12:00:00Z`)) / 86400e3)
-    add(r.kind, r.id, (r.opens * WEIGHT.opens + r.tickets * WEIGHT.tickets) * 0.5 ** (age / HALF_LIFE))
-  }
-  for (const r of d.prepare('select event_id as id, count(*) as n from favorites where event_id is not null group by 1').all() as { id: string, n: number }[]) add('event', r.id, r.n * WEIGHT.saved)
-  for (const { query } of d.prepare('select query from alerts').all() as { query: string }[]) {
-    try {
-      const { sanatci, mekan } = JSON.parse(query)
-      if (sanatci) add('artist', String(sanatci), WEIGHT.alert)
-      if (mekan) add('venue', current('venue', String(mekan)), WEIGHT.alert)
-    }
-    catch { /* an alert that cannot be read says nothing */ }
+    add(r.kind, r.id, (r.opens * WEIGHT.opens + r.tickets * WEIGHT.tickets + r.saves * WEIGHT.saves) * 0.5 ** (age / HALF_LIFE))
   }
   return out
 }

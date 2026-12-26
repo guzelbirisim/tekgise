@@ -60,10 +60,21 @@ it('takes the count along when an address changes', () => {
   expect(total(idOf('a'))).toEqual({ opens: null, tickets: null })
 })
 it('stores nothing about the visitor', () => {
-  expect((db().prepare(`select name from pragma_table_info('interest')`).all() as { name: string }[]).map(c => c.name)).toEqual(['kind', 'id', 'day', 'opens', 'tickets'])
+  expect((db().prepare(`select name from pragma_table_info('interest')`).all() as { name: string }[]).map(c => c.name)).toEqual(['kind', 'id', 'day', 'opens', 'tickets', 'saves'])
 })
 it('gives known acts a head start that visitors can overtake', () => {
   expect([undefined, 0, 30].map(famePoints)).toEqual([0, 0, 0])
   expect(famePoints(1000)).toBeGreaterThan(famePoints(100))
   expect(famePoints(10_000_000)).toBe(10)
+})
+it('holds saves to the same limit, however many browsers one connection pretends to be', () => {
+  const save = (n: number) => noteInterest(who(77, `browser ${n}`), 'artist', 'teoman', 'save')
+  expect(Array.from({ length: 60 }, (_, i) => save(i)).filter(Boolean).length).toBe(5)
+  // Rows written straight to the lists of saved events and alerts carry no weight of their own.
+  build()
+  const rank = () => (db().prepare(`select popularity as p from artists where slug = 'duman'`).get() as { p: number }).p
+  const before = rank()
+  for (let i = 0; i < 50; i++) db().prepare('insert into alerts (device, label, query, link, created_at, seen_at) values (?, ?, ?, ?, ?, ?)').run(`d${i}`, 'x', '{"sanatci":"duman"}', '/', '', '')
+  build()
+  expect(rank()).toBeLessThanOrEqual(before)
 })

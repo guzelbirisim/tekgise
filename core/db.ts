@@ -93,7 +93,7 @@ create table if not exists event_artists (event_id text, slug text, primary key 
 create index if not exists event_artists_slug on event_artists (slug);
 create table if not exists venues (slug text primary key, name text not null, city text, lat real, lon real, events integer not null, popularity real not null default 0);
 -- Daily totals of what visitors opened and followed to a seller (interest.ts).
-create table if not exists interest (kind text not null, id text not null, day text not null, opens integer not null default 0, tickets integer not null default 0, primary key (kind, id, day)) without rowid;
+create table if not exists interest (kind text not null, id text not null, day text not null, opens integer not null default 0, tickets integer not null default 0, saves integer not null default 0, primary key (kind, id, day)) without rowid;
 
 -- Which address each seller's entry (event) or hall name (venue) belongs to, and where given-up addresses lead (addresses.ts).
 create table if not exists address_keys (kind text not null, key text not null, id text not null, since text not null, at text not null, primary key (kind, key)) without rowid;
@@ -184,6 +184,7 @@ export function db(): DatabaseSync {
     if (!listingColumns.includes(name)) handle.exec(`alter table listings add column ${name} ${type}`)
   for (const table of ['events', 'artists', 'venues'])
     if (!handle.prepare('select 1 from pragma_table_info(?) where name = ?').get(table, 'popularity')) handle.exec(`alter table ${table} add column popularity real not null default 0`)
+  if (!handle.prepare(`select 1 from pragma_table_info('interest') where name = 'saves'`).get()) handle.exec('alter table interest add column saves integer not null default 0')
   const stateColumns = handle.prepare(`select name from pragma_table_info('event_state')`).all() as { name: string }[]
   if (!stateColumns.some(c => c.name === 'changed_at')) handle.exec('alter table event_state add column changed_at text')
   const profileColumns = handle.prepare(`select name from pragma_table_info('profiles')`).all() as { name: string }[]
