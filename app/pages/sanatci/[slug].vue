@@ -4,6 +4,7 @@ const slug = String(route.params.slug)
 const request = useLazyFetch<{ artist: { slug: string, name: string, image: string | null, events: number }, cities: { value: string, count: number }[], similar: { slug: string, name: string }[], next: { id: string, title: string, city: string | null, venue: string | null, startsAt: string } | null, price: number | null, sellers: string[], past: { title: string, city: string | null, venue: string | null, startsAt: string }[] }>(`/api/artists/${slug}`)
 const { data, error, status, refresh } = request
 useMissing(request)
+useInterest('artist', () => data.value?.artist.slug)
 
 const site = useRuntimeConfig().public.siteUrl
 const page = computed(() => pageOf(route.query))
@@ -15,7 +16,7 @@ useSeo(() => (artist.value
         ? `${artist.value.name}: yaklaşan ${artist.value.events} etkinlik${data.value!.next ? `, ilki ${dayShort(data.value!.next.startsAt)}${data.value!.next.city ? ` ${data.value!.next.city}` : ''}` : ''}. Tüm satıcılardaki bilet fiyatları${data.value!.price ? `, ${lira(data.value!.price)}'den başlayan` : ''}.`
         : `${artist.value.name}: geçmiş etkinlikleri. Yeni bir tarih satışa çıkınca haber almak için alarm kur.`,
       path: withPage(`/sanatci/${artist.value.slug}`, page.value), index: page.value === 1 || (page.value - 1) * 60 < artist.value.events, image: artist.value.image, schema: [breadcrumbs(site, [[artist.value.name, `/sanatci/${artist.value.slug}`]])] }
-  : { title: 'tekgişe' }))
+  : { title: error.value ? 'Bu sanatçı listede yok – tekgişe' : 'tekgişe' }))
 </script>
 
 <template>
@@ -23,15 +24,13 @@ useSeo(() => (artist.value
     <div class="bone title" />
     <SkeletonGrid heading />
   </main>
-  <main v-else-if="unreachable(error)" class="wrap waiting">
-    <h1>Bağlantı yok.</h1>
-    <p>Bu sayfa daha önce açılmadığı için çevrimdışı gösterilemiyor.</p>
+  <TornTicket v-else-if="unreachable(error)" stub="Yok" title="Bağlantı yok" text="Bu sayfa daha önce açılmadığı için çevrimdışı gösterilemiyor.">
     <button type="button" class="chip is-on" @click="refresh()">Tekrar dene</button>
-  </main>
-  <main v-else-if="!artist" class="wrap waiting">
-    <h1>Bu sanatçının yaklaşan etkinliği yok.</h1>
-    <NuxtLink to="/" class="chip is-on">Etkinliklere dön</NuxtLink>
-  </main>
+  </TornTicket>
+  <TornTicket v-else-if="!artist" stub="404" title="Bu sanatçı listede yok" text="Yaklaşan etkinliği kalmamış ya da adresi yanlış yazılmış olabilir.">
+    <NuxtLink to="/sanatcilar" class="chip is-on">Tüm sanatçılar</NuxtLink>
+    <NuxtLink to="/" class="chip">Tüm etkinlikler</NuxtLink>
+  </TornTicket>
   <EntityPage v-else kind="Sanatçı" :name="artist.name" :filter="{ sanatci: artist.slug }" :link="`/sanatci/${artist.slug}`" :image="artist.image" :next="data!.next" :price="data!.price" :sellers="data!.sellers" :past="data!.past">
     <template #facts>
       <span v-if="artist.events">{{ artist.events }} etkinlik, {{ data!.cities.length }} şehir</span>
@@ -50,7 +49,5 @@ useSeo(() => (artist.value
 .similar h2 { flex-basis: 100%; margin-bottom: 4px; font-family: var(--display); font-stretch: 82%; font-weight: 800; font-size: 1.4rem; }
 .waiting { padding-top: clamp(28px, 6vw, 72px); min-height: 70vh; display: grid; align-content: start; justify-items: start; gap: 18px; }
 .waiting .title { width: min(520px, 80%); height: clamp(48px, 9vw, 92px); border-radius: 14px; }
-.waiting h1 { font-family: var(--display); font-stretch: 78%; font-weight: 800; font-size: clamp(1.8rem, 5vw, 3rem); line-height: 1.05; }
-.waiting p { color: var(--soluk); }
 .waiting :deep(.skeleton) { width: 100%; }
 </style>

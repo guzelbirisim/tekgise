@@ -81,15 +81,19 @@ create table if not exists events (
   ongoing integer not null default 0,
   -- Lira saved by buying from the cheapest seller instead of the dearest, for the same session.
   saving real,
-  description text, description_source text
+  description text, description_source text,
+  -- How much visitors care, set after every build (interest.ts).
+  popularity real not null default 0
 );
 create index if not exists events_venue on events (venue_slug);
 create index if not exists events_image on events (image);
 
-create table if not exists artists (slug text primary key, name text not null, image text, events integer not null);
+create table if not exists artists (slug text primary key, name text not null, image text, events integer not null, popularity real not null default 0);
 create table if not exists event_artists (event_id text, slug text, primary key (event_id, slug));
 create index if not exists event_artists_slug on event_artists (slug);
-create table if not exists venues (slug text primary key, name text not null, city text, lat real, lon real, events integer not null);
+create table if not exists venues (slug text primary key, name text not null, city text, lat real, lon real, events integer not null, popularity real not null default 0);
+-- Daily totals of what visitors opened and followed to a seller (interest.ts).
+create table if not exists interest (kind text not null, id text not null, day text not null, opens integer not null default 0, tickets integer not null default 0, primary key (kind, id, day)) without rowid;
 
 -- Which address each seller's entry (event) or hall name (venue) belongs to, and where given-up addresses lead (addresses.ts).
 create table if not exists address_keys (kind text not null, key text not null, id text not null, since text not null, at text not null, primary key (kind, key)) without rowid;
@@ -178,6 +182,8 @@ export function db(): DatabaseSync {
   const listingColumns = (handle.prepare(`select name from pragma_table_info('listings')`).all() as { name: string }[]).map(c => c.name)
   for (const [name, type] of [['district', 'text'], ['description', 'text'], ['suspect', 'integer not null default 0'], ['series_price', 'integer not null default 0'], ['session', 'text'], ['address', 'text']] as const)
     if (!listingColumns.includes(name)) handle.exec(`alter table listings add column ${name} ${type}`)
+  for (const table of ['events', 'artists', 'venues'])
+    if (!handle.prepare('select 1 from pragma_table_info(?) where name = ?').get(table, 'popularity')) handle.exec(`alter table ${table} add column popularity real not null default 0`)
   const stateColumns = handle.prepare(`select name from pragma_table_info('event_state')`).all() as { name: string }[]
   if (!stateColumns.some(c => c.name === 'changed_at')) handle.exec('alter table event_state add column changed_at text')
   const profileColumns = handle.prepare(`select name from pragma_table_info('profiles')`).all() as { name: string }[]

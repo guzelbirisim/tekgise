@@ -13,7 +13,7 @@ const body = ref<HTMLElement>()
 const TABS: { id: FilterSection, label: string }[] = [
   { id: 'when', label: 'Tarih' }, { id: 'where', label: 'Yer' }, { id: 'what', label: 'Tür' }, { id: 'price', label: 'Fiyat' }, { id: 'more', label: 'Diğer' },
 ]
-const SORTS = [{ id: 'tarih', label: 'Tarihe göre' }, { id: 'fiyat', label: 'En ucuz önce' }, { id: 'yeni', label: 'Yeni eklenenler' }]
+const SORTS = [{ id: 'tarih', label: 'Tarihe göre' }, { id: 'populer', label: 'Popüler olanlar' }, { id: 'fiyat', label: 'En ucuz önce' }, { id: 'yeni', label: 'Yeni eklenenler' }]
 
 // How many choices are active in each section, shown as a dot on its tab.
 const active = computed<Record<FilterSection, number>>(() => {

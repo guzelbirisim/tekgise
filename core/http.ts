@@ -1,5 +1,6 @@
 // Polite HTTP for the connectors: a browser-like user agent, a timeout, and a fixed gap between requests to the same host.
 
+import { SITE } from './site.ts'
 import { fetch as relayFetch, ProxyAgent } from 'undici'
 
 // Some sellers refuse data-centre addresses. When TEKGISE_RELAY points at an HTTP proxy whose exit they accept
@@ -10,7 +11,7 @@ const viaRelay = (host: string) => !!RELAY && RELAY_HOSTS.some(h => host === h |
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36'
 // Bubilet lets in a program that says it is one, and asks one that claims to be a browser to prove it (since 25 December 2026).
-const OPEN_BOT = 'tekgise-bot/1.0 (+https://tekgise.guzelbirisim.com)'
+const OPEN_BOT = `tekgise-bot/1.0 (+${SITE})`
 export const agentFor = (host: string) => (host === 'bubilet.com.tr' || host.endsWith('.bubilet.com.tr') ? OPEN_BOT : UA)
 // About two requests a second per host; TEKGISE_GAP_MS sets another gap, for every host.
 const GAP_MS = Number(process.env.TEKGISE_GAP_MS) || 450

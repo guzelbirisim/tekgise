@@ -29,6 +29,7 @@ All optional.
 | Variable | Purpose |
 |---|---|
 | `TEKGISE_URL` | Public URL of the site, used in links and notifications |
+| `TEKGISE_OLD_HOSTS` | Domains the site used to be at, comma-separated; their pages lead to the same page at `TEKGISE_URL` |
 | `TEKGISE_DB` | Database path (default `data/tekgise.db`) |
 | `TEKGISE_RELAY`, `TEKGISE_RELAY_HOSTS` | HTTP proxy, and the seller hosts that should use it |
 | `TEKGISE_GEOCODER` | Nominatim address for finding halls no seller located, e.g. `https://nominatim.openstreetmap.org`; unset means off. Read its [usage policy](https://operations.osmfoundation.org/policies/nominatim/) first |
@@ -39,6 +40,7 @@ All optional.
 
 - **No accounts.** A cookie identifies the browser, and `/cihazlar` links a second device with a code.
 - **Alerts and push notifications.** Saved searches on `/alarmlar` notify you of new events. Saved events notify you of price drops and sell-outs. On iPhone, add the site to the home screen first.
+- **Popularity.** Page opens, ticket clicks, saves and alerts rank events, artists and venues (`core/interest.ts`). Only daily totals are stored, never who. `core/artist-fame.json` gives artists a starting order; `scripts/artist-fame.mjs` renews it.
 - **Corrections.** `/duzeltmeler` fixes categories and merges or splits events. It opens only on a device where the admin key (`pnpm ingest key`) was entered on `/cihazlar`, and under `pnpm dev`; to everyone else it is a 404.
 
 ## Code

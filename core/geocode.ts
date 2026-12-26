@@ -6,6 +6,7 @@
 //  - requests name this site, and OpenStreetMap is credited on the map;
 //  - it can be switched off or pointed elsewhere without an update: TEKGISE_GEOCODER in data/env. Unset means off.
 // Only names and addresses of venues are sent.
+import { SITE } from './site.ts'
 import { hallKey, ownTokens } from './build.ts'
 import { db } from './db.ts'
 import { sleep } from './http.ts'
@@ -13,7 +14,7 @@ import { kmFromCity } from './places.ts'
 import { settled } from './rebuild.ts'
 import { cityOf, districtOf, fold } from './text.ts'
 
-const AGENT = 'Tekgise/1.0 (+https://tekgise.guzelbirisim.com)'
+const AGENT = `Tekgise/1.0 (+${SITE})`
 const PAUSE_MS = 20_000
 const PER_RUN = 3
 /** Days before a hall that was not found is looked for again. */

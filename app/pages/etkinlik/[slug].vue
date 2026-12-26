@@ -9,6 +9,7 @@ const favorites = useFavorites()
 const request = useLazyFetch<{ event: any, offers: Offer[], nearby: any[], similar: any[], artists: { slug: string, name: string }[], changes: Change[], prices: { session: string, steps: { at: string, price: number | null, source: string | null }[] }[] }>(`/api/events/${eventIdOf(String(route.params.slug))}`)
 const { data, error, status, refresh } = request
 useMissing(request)
+useInterest('event', () => data.value?.event.id)
 
 // Only read inside the part of the page that is shown once the data is there.
 const event = computed(() => data.value!.event)
@@ -66,7 +67,7 @@ const calendarLink = (startsAt: string) => `/takvim/${event.value.id}.ics?t=${en
 const site = useRuntimeConfig().public.siteUrl
 const sellerName = (s: string) => SELLER_NAMES[s] ?? s
 useSeo(() => {
-  if (!data.value) return { title: 'tekgişe' }
+  if (!data.value) return { title: error.value ? 'Bu etkinlik artık listede yok – tekgişe' : 'tekgişe' }
   const e = event.value, first = sessions.value[0], path = eventPath(e)
   const sellers = [...new Set(data.value.offers.map(o => sellerName(o.source)))]
   const where = [e.venue, e.city].filter(Boolean).join(', ')
@@ -95,16 +96,12 @@ useSeo(() => {
       <div class="bone ticket-bone" />
     </div>
   </main>
-  <main v-else-if="unreachable(error)" class="wrap gone-page">
-    <h1>Bağlantı yok.</h1>
-    <p>Bu sayfa daha önce açılmadığı için çevrimdışı gösterilemiyor.</p>
+  <TornTicket v-else-if="unreachable(error)" stub="Yok" title="Bağlantı yok" text="Bu sayfa daha önce açılmadığı için çevrimdışı gösterilemiyor.">
     <button type="button" class="chip is-on" @click="refresh()">Tekrar dene</button>
-  </main>
-  <main v-else-if="!data" class="wrap gone-page">
-    <h1>Bu etkinlik artık listelenmiyor.</h1>
-    <p>Tarihi geçmiş ya da satıcı tarafından kaldırılmış olabilir.</p>
-    <NuxtLink to="/" class="chip is-on">Etkinliklere dön</NuxtLink>
-  </main>
+  </TornTicket>
+  <TornTicket v-else-if="!data" stub="404" title="Bu etkinlik artık listede yok" text="Tarihi geçmiş ya da satıcı kaldırmış olabilir. Aynı etkinlik başka bir tarihle eklendiyse yukarıdan arayıp bulabilirsin.">
+    <NuxtLink to="/" class="chip is-on">Tüm etkinlikler</NuxtLink>
+  </TornTicket>
   <main v-else class="page">
     <div v-if="event.image" class="glow" aria-hidden="true"><img :src="posterSrc(event.image, 320)" alt="" referrerpolicy="no-referrer"></div>
 
@@ -148,7 +145,7 @@ useSeo(() => {
             </div>
             <ul class="offers">
               <li v-for="o in s.offers" :key="o.source + o.url">
-                <a :href="o.url" target="_blank" rel="noopener" class="offer" :class="{ sold: o.soldOut }">
+                <a :href="o.url" target="_blank" rel="noopener" class="offer" @click="tellInterest('event', event.id, 'ticket')" :class="{ sold: o.soldOut }">
                   <span class="seller">{{ SELLER_NAMES[o.source] ?? o.source }}<small v-if="cheapest(s.offers) === o">En ucuz</small><small v-if="o.suspect && !o.soldOut" class="doubt" title="Diğer satıcılardan çok düşük; bilet değil ek ürün fiyatı olabilir">Fiyatı doğrula</small><small v-else-if="o.seriesPrice && !o.soldOut" class="series" title="Bu satıcı tüm tarihler için tek bir en düşük fiyat veriyor; bu tarihin fiyatı farklı olabilir">Tüm tarihler</small><small v-if="o.startsAt !== s.startsAt" class="series" title="Bu satıcı aynı gösteri için farklı bir saat veriyor">Saat {{ timeOf(o.startsAt) }}</small></span>
                   <span class="price tabular" :class="{ doubtful: o.suspect && !o.soldOut }" :title="o.listPrice && !o.soldOut ? 'Satıcının fiyat listesindeki en düşük kategori; tükenmiş olabilir' : undefined">{{ o.soldOut ? 'Tükendi' : priceText(o) }}</span>
                   <span class="buy">{{ o.soldOut ? 'Sayfayı aç' : 'Bilet al' }}<Icon name="ph:arrow-up-right-bold" /></span>
@@ -213,9 +210,6 @@ useSeo(() => {
 .waiting .title { width: min(520px, 90%); height: clamp(52px, 9vw, 96px); margin-top: 18px; border-radius: 14px; }
 .waiting .block { height: 74px; margin-top: 22px; border-radius: var(--radius); }
 .waiting .ticket-bone { height: 118px; margin-top: 14px; border-radius: 14px; }
-.gone-page { display: grid; justify-items: start; gap: 14px; padding-block: clamp(40px, 8vw, 96px); min-height: 60vh; align-content: start; }
-.gone-page h1 { font-size: clamp(1.8rem, 5vw, 3rem); }
-.gone-page p { color: var(--soluk); }
 .glow { position: absolute; inset: 0 0 auto; height: 560px; overflow: hidden; z-index: -1; -webkit-mask: linear-gradient(#000 20%, transparent); mask: linear-gradient(#000 20%, transparent); }
 .glow img { width: 100%; height: 100%; object-fit: cover; filter: blur(70px) saturate(1.5) brightness(0.5); transform: scale(1.3); }
 

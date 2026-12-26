@@ -6,6 +6,7 @@ import type { Placed } from './categories.ts'
 import { db, LIST_PRICE_SOURCES, tx } from './db.ts'
 import { logPrices } from './prices.ts'
 import { KNOWN_GENRES } from './genres.ts'
+import { moveInterest, ratePopularity } from './interest.ts'
 import { fixCoords, settlePlace } from './places.ts'
 import { cityOf, cleanTitle, districtOf, fold, istanbulSide, km, namedDistrict, NOT_AN_EVENT, nowLocal, slugify, tidy, titleTokens, venueTokens } from './text.ts'
 
@@ -466,8 +467,12 @@ export function build({ record = true, beforeWrite }: { record?: boolean, before
       d.prepare('update event_changes set event_id = ? where event_id = ?').run(id, old)
       d.prepare('update favorites set event_id = ? where event_id = ?').run(id, old)
       d.prepare('update or ignore reports set event_id = ? where event_id = ?').run(id, old)
+      moveInterest(d, 'event', old, id)
     }
-    for (const [old, slug] of venueIds.moved) d.prepare('update past_events set venue_slug = ? where venue_slug = ?').run(slug, old)
+    for (const [old, slug] of venueIds.moved) {
+      d.prepare('update past_events set venue_slug = ? where venue_slug = ?').run(slug, old)
+      moveInterest(d, 'venue', old, slug)
+    }
     d.exec('delete from events; delete from events_fts; delete from artists; delete from event_artists; delete from venues; delete from terms; update listings set event_id = null, suspect = 0, session = null;')
     if (record) d.exec('delete from event_state')
     const link = d.prepare('update listings set event_id = ?, suspect = ?, session = ? where id = ?')
@@ -538,6 +543,7 @@ export function build({ record = true, beforeWrite }: { record?: boolean, before
     for (const [term, n] of termCounts) addTerm.run(term, n)
     for (const [slug, count] of artistCount) d.prepare('insert or replace into artists (slug, name, image, events) values (?, ?, ?, ?)').run(slug, mostCommon(artistNames.get(slug)!)!, artistImage.get(slug) ?? null, count)
     for (const v of venues) d.prepare('insert or replace into venues (slug, name, city, lat, lon, events) values (?, ?, ?, ?, ?, ?)').run(v.slug, venueName.get(v.slug)!, v.city, v.lat, v.lon, v.events)
+    ratePopularity(d)
     d.prepare('delete from event_changes where at < ?').run(new Date(Date.now() - 45 * 86400e3).toISOString())
     if (record) logPrices(nowIso)
     d.prepare('insert or replace into meta (key, value) values (?, ?)').run('built_at', nowIso)

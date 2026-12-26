@@ -10,8 +10,6 @@ const updated = computed(() => {
   return at ? new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' }).format(new Date(at)) : null
 })
 
-const install = useInstall()
-
 // Without a connection the service worker answers with what was last seen; say so, so stale prices are not taken as current.
 const offline = ref(false)
 onMounted(() => {
@@ -26,18 +24,7 @@ onMounted(() => {
   <NuxtLoadingIndicator color="var(--isik)" :height="3" :throttle="80" />
   <AppHeader />
   <NuxtPage />
-  <footer class="wrap foot">
-    <p>tekgişe bilet satmaz. Her etkinlik, biletini satan sitenin kendi sayfasına bağlanır; fiyat ve yer durumu için o sayfa esastır.</p>
-    <p class="line">
-      <span v-if="updated">Son güncelleme {{ updated }}. Her sabah 05:00'te yenilenir.</span>
-      <NuxtLink to="/mekanlar">Mekanlar</NuxtLink>
-      <NuxtLink to="/sanatcilar">Sanatçılar</NuxtLink>
-      <NuxtLink to="/cihazlar">Cihazlar</NuxtLink>
-      <NuxtLink to="/durum">Durum</NuxtLink>
-      <button v-if="install.offer.value" type="button" class="install" @click="install.install()">Uygulama olarak yükle</button>
-    </p>
-    <p v-if="install.ios.value && !install.standalone.value" class="line">iPhone'da Paylaş menüsünden "Ana Ekrana Ekle" ile tekgişe'yi uygulama olarak kullanabilirsin.</p>
-  </footer>
+  <SiteFooter :updated="updated" />
   <PushOffer />
   <Transition name="offline">
     <p v-if="offline" class="offline" role="status"><Icon name="ph:wifi-slash-bold" /> Çevrimdışısın. Son görülen hali gösteriliyor; fiyatlar güncel olmayabilir.</p>
@@ -45,13 +32,6 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.foot { padding-block: 56px calc(40px + env(safe-area-inset-bottom)); color: var(--soluk); font-size: 0.86rem; }
-.foot p { max-width: 62ch; }
-.line { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; }
-.line a, .line .install { text-decoration: underline; text-underline-offset: 3px; }
-.line a:hover, .line .install:hover { color: var(--bilet); }
-.install { color: var(--isik); font-size: inherit; }
-
 .offline {
   position: fixed;
   z-index: 70;

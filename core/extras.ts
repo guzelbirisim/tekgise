@@ -5,7 +5,7 @@ import { db } from './db.ts'
 import { matchingEventIds, paramsFromQuery, searchEvents, SELLER_LABELS } from './query.ts'
 import type { SearchParams } from './query.ts'
 import { openReports } from './reports.ts'
-import { localIso, nowLocal } from './text.ts'
+import { fold, localIso, nowLocal } from './text.ts'
 
 const addDays = (iso: string, n: number) => {
   const d = new Date(`${iso}T12:00:00Z`)
@@ -36,8 +36,20 @@ export function getHome(cities: string[]) {
 function computeHome(cities: string[]) {
   const base: SearchParams = { cities, size: 14, facets: false }
   const pick = (extra: SearchParams) => searchEvents({ ...base, ...extra }).items
+  // The dates of one tour would fill a shelf; each act gets one place on it.
+  const actOf = db().prepare('select slug from event_artists where event_id = ? order by slug limit 1')
+  const varied = (extra: SearchParams) => {
+    const taken = new Set<string>()
+    return pick({ ...extra, sort: 'popular', size: 150 }).filter((e) => {
+      const names = [(actOf.get(String(e.id)) as { slug: string } | undefined)?.slug, fold(String(e.title))].filter(n => !!n) as string[]
+      if (!e.image || names.some(n => taken.has(n))) return false
+      names.forEach(n => taken.add(n))
+      return true
+    }).slice(0, 14)
+  }
   return {
-    weekend: { range: weekend(), items: pick({ ...weekend(), sort: 'popular' }) },
+    popular: varied({}),
+    weekend: { range: weekend(), items: varied(weekend()) },
     cheaper: pick({ saving: true, sort: 'saving' }),
     fresh: pick({ sort: 'new', seenAfter: new Date(Date.now() - 3 * 86400e3).toISOString() }),
     ongoing: pick({ ongoing: 'only' }),

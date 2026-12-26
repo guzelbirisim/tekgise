@@ -91,7 +91,7 @@ export function paramsFromQuery(q: Record<string, unknown>): SearchParams {
     ongoing: q.surekli === '1' ? 'only' : q.surekli === 'hepsi' ? 'all' : 'hide',
     saving: q.ucuz === '1',
     showSoldOut: q.tukenen === '1' || !!q.ids,
-    sort: q.sirala === 'fiyat' ? 'price' : q.sirala === 'yeni' ? 'new' : 'date',
+    sort: q.sirala === 'fiyat' ? 'price' : q.sirala === 'yeni' ? 'new' : q.sirala === 'populer' ? 'popular' : 'date',
     page: Math.min(Math.max(Math.floor(Number(q.sayfa)) || 1, 1), 10_000),
   }
 }
@@ -175,7 +175,7 @@ function runSearch(p: SearchParams) {
   const total = (d.prepare(`select count(*) as n from ${source} ${w.sql}`).get(...w.args) as { n: number }).n
   const order = p.sort === 'price' ? `e.price_min is null, e.price_min, ${next}`
     : p.sort === 'new' ? `e.first_seen desc, ${next}`
-    : p.sort === 'popular' ? `length(e.sellers) desc, e.image is null, ${next}`
+    : p.sort === 'popular' ? `e.popularity desc, e.image is null, ${next}, e.id`
     : p.sort === 'saving' ? `e.saving desc, ${next}`
     : `${next}, e.title`
   const size = p.size ?? 60
@@ -273,8 +273,8 @@ export function suggest(q: string) {
   const events = d.prepare(`select e.id, e.title, e.venue, e.city, e.first_start as nextStart, e.cat from events e
     where e.id in (select id from events_fts where ${match}) order by e.first_start limit 6`).all(...args)
   const has = (name: string) => { const f = fold(name); return words.every(w => f.includes(w)) }
-  const venues = (d.prepare('select slug, name, city, events as count from venues order by events desc').all() as { slug: string, name: string, city: string | null, count: number }[]).filter(v => has(v.name)).slice(0, 4)
-  const artists = (d.prepare('select slug, name, events as count from artists order by events desc').all() as { slug: string, name: string, count: number }[]).filter(a => has(a.name)).slice(0, 4)
+  const venues = (d.prepare('select slug, name, city, events as count from venues order by popularity desc, events desc').all() as { slug: string, name: string, city: string | null, count: number }[]).filter(v => has(v.name)).slice(0, 4)
+  const artists = (d.prepare('select slug, name, events as count from artists order by popularity desc, events desc').all() as { slug: string, name: string, count: number }[]).filter(a => has(a.name)).slice(0, 4)
   return { events, venues, artists }
 }
 
@@ -331,14 +331,14 @@ export function popular(city: string | null, cat: string | null) {
   const d = db()
   const where = 'e.ongoing = 0 and (?1 is null or e.city = ?1) and (?2 is null or e.cat = ?2)'
   return {
-    venues: d.prepare(`select v.slug, v.name from events e join venues v on v.slug = e.venue_slug where ${where} group by v.slug having count(*) >= 2 order by count(*) desc, v.slug limit 24`).all(city, cat) as { slug: string, name: string }[],
-    artists: d.prepare(`select a.slug, a.name from events e join event_artists ea on ea.event_id = e.id join artists a on a.slug = ea.slug where ${where} and e.cat in (${ACTS}) group by a.slug order by count(*) desc, a.events desc, a.slug limit 24`).all(city, cat) as { slug: string, name: string }[],
+    venues: d.prepare(`select v.slug, v.name from events e join venues v on v.slug = e.venue_slug where ${where} group by v.slug having count(*) >= 2 order by v.popularity desc, count(*) desc, v.slug limit 24`).all(city, cat) as { slug: string, name: string }[],
+    artists: d.prepare(`select a.slug, a.name from events e join event_artists ea on ea.event_id = e.id join artists a on a.slug = ea.slug where ${where} and e.cat in (${ACTS}) group by a.slug order by a.popularity desc, count(*) desc, a.slug limit 24`).all(city, cat) as { slug: string, name: string }[],
   }
 }
 
 /** Every venue with something on, by city; every artist, by name. */
 export const allVenues = () => db().prepare("select slug, name, coalesce(city, 'Diğer') as city, events from venues order by name").all() as { slug: string, name: string, city: string, events: number }[]
-export const allArtists = () => db().prepare('select slug, name, events from artists order by name').all() as { slug: string, name: string, events: number }[]
+export const allArtists = () => db().prepare('select slug, name, events, popularity from artists order by name').all() as { slug: string, name: string, events: number, popularity: number }[]
 
 // --- Alerts ----------------------------------------------------------------------------------
 

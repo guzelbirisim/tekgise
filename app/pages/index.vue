@@ -3,7 +3,7 @@ import type { CardEvent } from '~/components/EventCard.vue'
 
 interface Facet { value: string | null, count: number }
 interface Result { total: number, pages: number, items: CardEvent[], corrected?: string, facets: { cities: Facet[], cats: Facet[], subs: Facet[], sellers: Facet[], sides: Facet[], districts: Facet[] } }
-interface Home { weekend: { range: { from: string, to: string }, items: CardEvent[] }, cheaper: CardEvent[], fresh: CardEvent[], ongoing: CardEvent[] }
+interface Home { popular: CardEvent[], weekend: { range: { from: string, to: string }, items: CardEvent[] }, cheaper: CardEvent[], fresh: CardEvent[], ongoing: CardEvent[] }
 
 const route = useRoute()
 const f = useFilters()
@@ -205,6 +205,7 @@ useSeo(() => {
           <Icon name="ph:arrows-down-up-bold" />
           <select :value="f.state.value.sort" aria-label="Sırala" @change="f.patch({ sirala: ($event.target as HTMLSelectElement).value === 'tarih' ? undefined : ($event.target as HTMLSelectElement).value })">
             <option value="tarih">Tarihe göre</option>
+            <option value="populer">Popüler olanlar</option>
             <option value="fiyat">En ucuz önce</option>
             <option value="yeni">Yeni eklenenler</option>
           </select>
@@ -214,6 +215,7 @@ useSeo(() => {
 
     <SkeletonGrid v-if="browsing && !home && homeStatus === 'pending'" :count="5" heading />
     <template v-if="browsing && home">
+      <Shelf title="Öne çıkanlar" note="Çok bakılan ve çok yerde satılan etkinlikler" :events="home.popular" :to="{ path: '/', query: { ...cityQuery, sirala: 'populer' } }" />
       <Shelf title="Bu hafta sonu" :note="rangeLabel(home.weekend.range.from, home.weekend.range.to)" :events="home.weekend.items" :to="{ path: '/', query: { ...cityQuery, zaman: 'hafta-sonu' } }" />
       <Shelf title="Aynı bilet, farklı fiyat" note="Satıcılar arasında fiyatı en çok değişenler" :events="home.cheaper" :to="{ path: '/', query: { ...cityQuery, ucuz: '1' } }" />
       <Shelf title="Yeni eklenenler" note="Son üç günde satışa çıkanlar" :events="home.fresh" :to="{ path: '/', query: { ...cityQuery, sirala: 'yeni' } }" />
