@@ -1,5 +1,7 @@
 # tekgişe
 
+**[tekgise.com](https://tekgise.com)**
+
 *Tek gişe*, "one box office": search concerts, theatre, stand-up and other events across Turkish ticket sellers in one place. It sells nothing. Every event links to the seller's own page.
 
 Sellers: Biletix, Bubilet, Passo, Biletinial, BiletimGO, Mobilet, Bugece, İş Sanat.
@@ -41,6 +43,10 @@ All optional.
 - **No accounts.** A cookie identifies the browser, and `/cihazlar` links a second device with a code.
 - **Alerts and push notifications.** Saved searches on `/alarmlar` notify you of new events. Saved events notify you of price drops and sell-outs. On iPhone, add the site to the home screen first.
 - **Popularity.** Page opens, ticket clicks, saves and alerts rank events, artists and venues (`core/interest.ts`). Only daily totals are stored, never who. `core/artist-fame.json` gives artists a starting order; `scripts/artist-fame.mjs` renews it.
+- **One place per tour.** Sorted by popularity, a show appears once, with a link to its other dates and cities.
+- **Unreachable sellers.** When a seller cannot be read, its events stay for two weeks, marked with the day they were last seen. What a working seller drops goes within four days.
+- **Artist names.** Sellers also put halls, fairs and play names in the performer field; `core/acts.ts` sorts them out.
+- **Privacy.** `/gizlilik` says what is stored about visitors. Running your own copy? Put your own name and server there.
 - **Corrections.** `/duzeltmeler` fixes categories and merges or splits events. It opens only on a device where the admin key (`pnpm ingest key`) was entered on `/cihazlar`, and under `pnpm dev`; to everyone else it is a 404.
 
 ## Code
