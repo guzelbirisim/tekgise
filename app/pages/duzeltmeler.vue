@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import type { CardEvent } from '~/components/EventCard.vue'
 
+// Only for a device the admin key was entered on; for everyone else this page does not exist.
+definePageMeta({
+  middleware: async () => {
+    const admin = import.meta.server ? useRequestEvent()?.context.admin : (await $fetch<{ admin: boolean }>('/api/me').catch(() => null))?.admin
+    if (!admin) return abortNavigation(createError({ statusCode: 404, message: 'Sayfa bulunamadı' }))
+  },
+})
+
 interface Side { source: string, title: string, venue: string, city: string }
 interface Corrections {
   overrides: { id: number, kind: 'merge' | 'split', createdAt: string, a: Side, b: Side }[]
@@ -16,7 +24,6 @@ async function close(id: string) {
   await reloadReported()
 }
 const busy = ref<string | null>(null)
-const me = useMe()
 
 async function place(e: CardEvent, cat: string) {
   busy.value = e.id
@@ -39,7 +46,6 @@ useSeo(() => ({ title: 'Düzeltmeler – tekgişe' }))
 <template>
   <main class="wrap page">
     <h1>Düzeltmeler</h1>
-    <p v-if="me.me.value && !me.admin.value" class="locked">Düzeltme yapmak için bu cihazın yetkisi yok. <NuxtLink to="/cihazlar">Cihazlar</NuxtLink> sayfasından yönetici anahtarını gir.</p>
 
     <section v-if="reported?.length">
       <h2>Ziyaretçilerin bildirdikleri <span class="tabular">{{ reported.length }}</span></h2>
@@ -105,8 +111,6 @@ section { margin-top: clamp(28px, 5vw, 52px); }
 h2 { font-family: var(--display); font-stretch: 82%; font-weight: 800; font-size: clamp(1.3rem, 3vw, 1.8rem); letter-spacing: -0.02em; }
 h2 span { margin-left: 6px; font-family: var(--body); font-size: 0.9rem; font-weight: 500; color: var(--soluk); }
 .lead { margin: 8px 0 14px; max-width: 60ch; color: var(--soluk); }
-.locked { margin-top: 16px; padding: 12px 16px; border-radius: 12px; background: var(--gece-2); border: 1px solid var(--tukendi); max-width: 60ch; }
-.locked a { color: var(--isik); text-decoration: underline; text-underline-offset: 3px; }
 .rows { list-style: none; margin: 0; padding: 0; }
 .rows li { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 12px 0; border-top: 1px solid var(--gece-3); transition: opacity 0.2s; }
 .rows li.busy { opacity: 0.4; }

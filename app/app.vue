@@ -34,7 +34,6 @@ onMounted(() => {
       <NuxtLink to="/sanatcilar">Sanatçılar</NuxtLink>
       <NuxtLink to="/cihazlar">Cihazlar</NuxtLink>
       <NuxtLink to="/durum">Durum</NuxtLink>
-      <NuxtLink to="/duzeltmeler">Düzeltmeler</NuxtLink>
       <button v-if="install.offer.value" type="button" class="install" @click="install.install()">Uygulama olarak yükle</button>
     </p>
     <p v-if="install.ios.value && !install.standalone.value" class="line">iPhone'da Paylaş menüsünden "Ana Ekrana Ekle" ile tekgişe'yi uygulama olarak kullanabilirsin.</p>

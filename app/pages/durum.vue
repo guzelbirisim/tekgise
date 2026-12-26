@@ -40,7 +40,7 @@ useSeo(() => ({ title: 'Durum – tekgişe' }))
 
     <ul class="facts">
       <li><strong class="tabular">{{ data.totals.unpriced }}</strong> etkinliğin fiyatı yok</li>
-      <li><strong class="tabular">{{ data.totals.uncategorised }}</strong> etkinliğin kategorisi belirsiz <NuxtLink to="/duzeltmeler">düzelt</NuxtLink></li>
+      <li><strong class="tabular">{{ data.totals.uncategorised }}</strong> etkinliğin kategorisi belirsiz</li>
       <li><strong class="tabular">{{ data.totals.ongoing }}</strong> yer her gün açık sayılıyor</li>
       <li><strong class="tabular">{{ data.corrections }}</strong> elle düzeltme kayıtlı</li>
     </ul>

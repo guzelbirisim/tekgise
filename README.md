@@ -39,7 +39,7 @@ All optional.
 
 - **No accounts.** A cookie identifies the browser, and `/cihazlar` links a second device with a code.
 - **Alerts and push notifications.** Saved searches on `/alarmlar` notify you of new events. Saved events notify you of price drops and sell-outs. On iPhone, add the site to the home screen first.
-- **Corrections.** `/duzeltmeler` fixes categories and merges or splits events. It needs the admin key (`pnpm ingest key`), except under `pnpm dev`.
+- **Corrections.** `/duzeltmeler` fixes categories and merges or splits events. It opens only on a device where the admin key (`pnpm ingest key`) was entered on `/cihazlar`, and under `pnpm dev`; to everyone else it is a 404.
 
 ## Code
 

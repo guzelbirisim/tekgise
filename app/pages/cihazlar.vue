@@ -59,7 +59,7 @@ useSeo(() => ({ title: 'Cihazlar – tekgişe' }))
 
     <section>
       <h2>Düzeltme yetkisi</h2>
-      <p v-if="me.admin.value" class="note ok"><Icon name="ph:check-circle-fill" />Bu cihaz kategori değiştirebilir, etkinlik birleştirip ayırabilir.</p>
+      <p v-if="me.admin.value" class="note ok"><Icon name="ph:check-circle-fill" />Bu cihaz kategori değiştirebilir, etkinlik birleştirip ayırabilir. <NuxtLink to="/duzeltmeler">Düzeltmeler</NuxtLink></p>
       <template v-else>
         <p class="note">Yanlış birleşmiş etkinlikleri düzeltmek için yönetici anahtarı gerekir. Sitenin çalıştığı bilgisayarda <code>pnpm ingest key</code> komutu anahtarı gösterir.</p>
         <form class="row" @submit.prevent="unlock">
@@ -82,6 +82,7 @@ section { margin-top: 34px; padding-top: 22px; border-top: 1px solid var(--gece-
 h2 { font-family: var(--display); font-stretch: 82%; font-weight: 800; font-size: 1.4rem; letter-spacing: -0.02em; margin-bottom: 10px; }
 .code { font-family: var(--display); font-stretch: 90%; font-weight: 800; font-size: clamp(2rem, 7vw, 3.2rem); letter-spacing: 0.06em; color: var(--isik); }
 .note { margin-top: 8px; max-width: 60ch; color: var(--soluk); font-size: 0.92rem; }
+.note.ok a { text-decoration: underline; text-underline-offset: 3px; }
 .note.ok { display: flex; align-items: center; gap: 8px; color: #8be0a4; }
 .note code { padding: 2px 6px; border-radius: 6px; background: var(--gece-2); color: var(--bilet); }
 .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }

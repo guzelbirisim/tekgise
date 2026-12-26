@@ -25,6 +25,6 @@ else if (cmd === 'build') { log('built', build()) }
 else if (cmd === 'all') { log(await refresh(Number(a) || undefined)) }
 else if (cmd === 'genres') { log('genres', await lookUpGenres(Number(a) || 300)); log('built', build()) }
 else if (cmd === 'redetail') { db().prepare('update fetches set fetched_at = null').run(); await detail(99999, a); log('built', build()) }
-else if (cmd === 'key') { console.log('Yönetici anahtarı:', adminKey(), '\nBaşka bir cihazda /yonetici sayfasına gir ve bu anahtarı yaz.') }
+else if (cmd === 'key') { console.log('Yönetici anahtarı:', adminKey(), '\nBaşka bir cihazda /cihazlar sayfasına gir ve bu anahtarı yaz.') }
 else if (cmd === 'notify') { log('alerts', await notify()) }
 else { console.error('unknown command', cmd); process.exit(1) }
