@@ -10,7 +10,7 @@ useSeo(() => ({ title: 'Gizlilik – tekgişe', description: 'tekgişe hangi bil
 
     <section>
       <h2>Siteden kim sorumlu?</h2>
-      <p>tekgişe'yi Bedir Han Dinç işletir; KVKK'ya göre veri sorumlusu odur. Ulaşmak için: <a href="mailto:tekgise@bdinc.dev">tekgise@bdinc.dev</a></p>
+      <p>tekgişe'yi Bedir Han Dinç işletir; KVKK'ya göre veri sorumlusu odur. Ulaşmak için: <a href="mailto:iletisim@tekgise.com">iletisim@tekgise.com</a></p>
     </section>
     <section>
       <h2>Kaydettiklerin ve alarmların</h2>
@@ -58,7 +58,7 @@ useSeo(() => ({ title: 'Gizlilik – tekgişe', description: 'tekgişe hangi bil
     <section>
       <h2>Silme ve sorular</h2>
       <p><NuxtLink to="/kaydedilenler">Kaydettiklerini</NuxtLink> ve <NuxtLink to="/alarmlar">alarmlarını</NuxtLink> kendin silebilirsin. Çerezi silmek sunucudaki listeyi silmez; tamamını sildirmek için önce <NuxtLink to="/cihazlar">Cihazlar</NuxtLink> sayfasındaki kodunu bize gönder.</p>
-      <p>KVKK'nın 11. maddesine göre hakkında ne tutulduğunu sorabilir, düzeltilmesini ya da silinmesini isteyebilirsin: <a href="mailto:tekgise@bdinc.dev">tekgise@bdinc.dev</a></p>
+      <p>KVKK'nın 11. maddesine göre hakkında ne tutulduğunu sorabilir, düzeltilmesini ya da silinmesini isteyebilirsin: <a href="mailto:iletisim@tekgise.com">iletisim@tekgise.com</a></p>
     </section>
     <p class="date">Son değişiklik: 26 Aralık 2026</p>
   </main>

@@ -6,7 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fold } from '../core/text.ts'
 
 const OUT = new URL('../core/artist-fame.json', import.meta.url)
-const HEADERS = { 'user-agent': 'tekgise-bot/1.0 (+https://tekgise.guzelbirisim.com; tekgise@bdinc.dev)' }
+const HEADERS = { 'user-agent': 'tekgise-bot/1.0 (+https://tekgise.guzelbirisim.com; iletisim@tekgise.com)' }
 const [progress, ...lists] = process.argv.slice(2)
 const done = existsSync(progress) ? JSON.parse(readFileSync(progress, 'utf8')) : { asked: {}, reads: {} }
 const save = () => writeFileSync(progress, JSON.stringify(done))

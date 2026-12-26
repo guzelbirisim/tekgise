@@ -26,7 +26,7 @@ const groups = [
       </nav>
       <div class="last">
         <p v-if="updated">Son güncelleme {{ updated }}. Liste her sabah 05:00'te yenilenir.</p>
-        <a class="mail" href="mailto:tekgise@bdinc.dev">tekgise@bdinc.dev</a>
+        <a class="mail" href="mailto:iletisim@tekgise.com">iletisim@tekgise.com</a>
       </div>
     </div>
   </footer>
