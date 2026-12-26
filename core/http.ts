@@ -9,6 +9,9 @@ const RELAY_HOSTS = (process.env.TEKGISE_RELAY_HOSTS ?? 'passo.com.tr,bubilet.co
 const viaRelay = (host: string) => !!RELAY && RELAY_HOSTS.some(h => host === h || host.endsWith(`.${h}`))
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36'
+// Bubilet lets in a program that says it is one, and asks one that claims to be a browser to prove it (since 25 December 2026).
+const OPEN_BOT = 'tekgise-bot/1.0 (+https://tekgise.guzelbirisim.com)'
+export const agentFor = (host: string) => (host === 'bubilet.com.tr' || host.endsWith('.bubilet.com.tr') ? OPEN_BOT : UA)
 // About two requests a second per host; TEKGISE_GAP_MS sets another gap, for every host.
 const GAP_MS = Number(process.env.TEKGISE_GAP_MS) || 450
 // Hosts with a gap of their own (see trickle.ts). For these a 429 is final: the caller decides when to come back.
@@ -39,7 +42,7 @@ export async function fetchText(url: string, init: RequestInit = {}): Promise<st
   for (let attempt = 0; ; attempt++) {
     let pause = 4000 * (attempt + 1)
     try {
-      const options = { ...init, headers: { 'user-agent': UA, 'accept-language': 'tr-TR,tr;q=0.9', ...init.headers }, signal: AbortSignal.timeout(30000) }
+      const options = { ...init, headers: { 'user-agent': agentFor(host), 'accept-language': 'tr-TR,tr;q=0.9', ...init.headers }, signal: AbortSignal.timeout(30000) }
       const res = viaRelay(host) ? await relayFetch(url, { ...options, dispatcher: RELAY } as any) as unknown as Response : await fetch(url, options)
       if (res.status === 429 && paced.has(host)) throw Object.assign(new HttpError(429, url, res.headers.get('retry-after')), { fatal: true })
       if (res.status === 429) {
